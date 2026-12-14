@@ -6,7 +6,9 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.graphics.Color;
 import android.os.Bundle;
+import android.view.View;
 import android.view.Window;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -62,11 +64,14 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = callback;
+                boolean image = false;
+                String[] types = params.getAcceptTypes();
+                if (types != null) for (String t : types) if (t != null && t.startsWith("image")) image = true;
                 Intent i = new Intent(Intent.ACTION_GET_CONTENT);
                 i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType("*/*");
+                i.setType(image ? "image/*" : "*/*");
                 try {
-                    startActivityForResult(Intent.createChooser(i, "Выбери JSON-файл"), REQ_OPEN);
+                    startActivityForResult(Intent.createChooser(i, image ? "Выбери портрет" : "Выбери файл персонажа"), REQ_OPEN);
                 } catch (Exception e) {
                     fileCallback = null;
                     return false;
@@ -134,6 +139,23 @@ public class MainActivity extends Activity {
             if (clip == null || clip.getItemCount() == 0) return "";
             CharSequence t = clip.getItemAt(0).coerceToText(MainActivity.this);
             return t == null ? "" : t.toString();
+        }
+
+        @JavascriptInterface
+        public void setBars(String color, boolean light) {
+            runOnUiThread(() -> {
+                try {
+                    int c = Color.parseColor(color);
+                    Window w = getWindow();
+                    w.setStatusBarColor(c);
+                    w.setNavigationBarColor(c);
+                    web.setBackgroundColor(c);
+                    View d = w.getDecorView();
+                    int flags = d.getSystemUiVisibility();
+                    int lightFlags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                    d.setSystemUiVisibility(light ? (flags | lightFlags) : (flags & ~lightFlags));
+                } catch (Exception ignored) { }
+            });
         }
 
         @JavascriptInterface
