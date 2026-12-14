@@ -68,6 +68,18 @@ fun SheetContent(vm: AppVM, sheet: Sh) {
         Sh.Themes -> ThemesSheet(vm)
         Sh.Rest -> RestSheet(vm)
         is Sh.Info -> InfoSheet(vm, sheet)
+        Sh.HpPad -> if (c != null) HpPad(vm, c)
+        Sh.Std -> StdSheet(vm)
+        Sh.MoneyEdit -> if (c != null) FormSheet(
+            "Деньги",
+            listOf(F("cp", "Медные (ММ)", K.NUM), F("sp", "Серебряные (СМ)", K.NUM), F("ep", "Электрумовые (ЭМ)", K.NUM), F("gp", "Золотые (ЗМ)", K.NUM), F("pp", "Платиновые (ПМ)", K.NUM)),
+            mapOf("cp" to "${c.money.cp}", "sp" to "${c.money.sp}", "ep" to "${c.money.ep}", "gp" to "${c.money.gp}", "pp" to "${c.money.pp}"),
+            isNew = true, onCancel = ui.close, onDelete = null
+        ) { v ->
+            fun n(k: String) = maxOf(0, v[k]?.toIntOrNull() ?: 0)
+            vm.edit { it.copy(money = Money(n("cp"), n("sp"), n("ep"), n("gp"), n("pp"))) }; ui.close()
+        }
+        Sh.Notes -> if (c != null) NotesSheet(vm, c)
         is Sh.Confirm -> {
             Title(sheet.text, size = 20.sp)
             Spacer(Modifier.height(16.dp))
@@ -183,7 +195,7 @@ private fun ImportSheet(vm: AppVM) {
     val ui = LocalUi.current
     var text by remember { mutableStateOf("") }
     var err by remember { mutableStateOf<String?>(null) }
-    Title("Импорт персонажа", size = 22.sp)
+    Title("Добавить персонажа", size = 22.sp)
     Spacer(Modifier.height(6.dp))
     Hint("Вставь JSON или обычный текст листа («Имя: …», «Сила: 17 (+3)», умения с [2/2]…) — разберу сам.")
     Spacer(Modifier.height(12.dp))
@@ -196,6 +208,8 @@ private fun ImportSheet(vm: AppVM) {
     err?.let { Spacer(Modifier.height(8.dp)); Text(it, color = pal.red, fontSize = 13.sp) }
     Spacer(Modifier.height(10.dp))
     Btn("Импортировать", Modifier.fillMaxWidth(), gold = true) { val e = vm.doImport(text); if (e == null) ui.close() else err = e }
+    Spacer(Modifier.height(8.dp))
+    Btn("Создать пустого и заполнить вручную", Modifier.fillMaxWidth(), small = true) { ui.close(); vm.newChar() }
     Spacer(Modifier.height(10.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Btn("Формат JSON", Modifier.weight(1f), small = true) { ui.open(Sh.Info("Формат JSON", "Обязательно только имя. Навыки: 1 — владение, 2 — компетентность. Заряды: shortRest 0/1/2 или \"all\". Действия: type = action / bonus / reaction / special.\n\nПример — Борг:\n\n" + ui.example())) }
@@ -316,5 +330,88 @@ private fun InfoSheet(vm: AppVM, s: Sh.Info) {
             vm.edit(undo = false) { x -> x.copy(turn = if (s.mark == "action") x.turn.copy(action = true) else x.turn.copy(reaction = true)) }
             ui.close()
         }
+    }
+}
+
+/* ---------- калькулятор хитов ---------- */
+@Composable
+private fun HpPad(vm: AppVM, c: Character) {
+    val pal = LocalPal.current
+    val ui = LocalUi.current
+    var num by remember { mutableStateOf("") }
+    var src by remember { mutableStateOf("") }
+    val n = num.toIntOrNull() ?: 0
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Title("Хиты", Modifier.weight(1f), size = 22.sp)
+        Text("${c.hp.current} / ${c.hp.max}" + if (c.hp.temp > 0) "  🛡${c.hp.temp}" else "", color = pal.muted, fontWeight = FontWeight.SemiBold)
+    }
+    Spacer(Modifier.height(10.dp))
+    Box(Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(16.dp)).background(pal.sunk).border(1.dp, pal.line, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+        Rolling(n, androidx.compose.ui.text.TextStyle(fontFamily = Serif, fontWeight = FontWeight.ExtraBold, fontSize = 44.sp, color = if (n == 0) pal.muted else pal.text))
+    }
+    if (n > 0) {
+        val afterDmg = run { val t = minOf(c.hp.temp, n); maxOf(0, c.hp.current - (n - t)) }
+        val afterHeal = minOf(c.hp.max, c.hp.current + n)
+        Text("урон → $afterDmg · лечение → $afterHeal", Modifier.fillMaxWidth().padding(top = 6.dp), color = pal.muted, fontSize = 12.5.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+    Spacer(Modifier.height(10.dp))
+    val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "⌫")
+    keys.chunked(3).forEach { row ->
+        Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { k ->
+                Box(
+                    Modifier.weight(1f).height(54.dp).press {
+                        num = when (k) { "C" -> ""; "⌫" -> num.dropLast(1); else -> (num + k).trimStart('0').take(4) }
+                    }.clip(RoundedCornerShape(14.dp)).background(pal.panel2).border(1.dp, pal.line, RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center
+                ) { Text(k, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = if (k == "C" || k == "⌫") pal.muted else pal.text) }
+            }
+        }
+    }
+    Field("", src, placeholder = "от кого или чего (необязательно)") { src = it }
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Btn("Урон", Modifier.weight(1f), bg = pal.redBg, fg = pal.redTx, border = pal.red, enabled = n > 0) { vm.damage(n, src.trim()); ui.close() }
+        Btn("Лечение", Modifier.weight(1f), bg = pal.greenBg, fg = pal.greenTx, border = pal.green, enabled = n > 0) { vm.heal(n, src.trim()); ui.close() }
+        Btn("Врем. хиты", Modifier.weight(1f), bg = pal.blueBg, fg = pal.blueTx, border = pal.blue) { vm.setTemp(n, src.trim()); ui.close() }
+    }
+    Spacer(Modifier.height(12.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Btn("Журнал", Modifier.weight(1f), small = true) { ui.open(Sh.Log) }
+        Btn("Задать вручную", Modifier.weight(1f), small = true) { ui.open(Sh.HpEdit) }
+    }
+}
+
+@Composable
+private fun StdSheet(vm: AppVM) {
+    val pal = LocalPal.current
+    val ui = LocalUi.current
+    Title("Базовые действия", size = 22.sp)
+    Hint("Нажми, чтобы отметить действие или реакцию потраченными.", Modifier.padding(top = 4.dp, bottom = 10.dp))
+    (STD_ACTION.map { Triple(it.first, it.second, "action") } + STD_REACTION.map { Triple(it.first, it.second, "reaction") }).forEach { (n, d, t) ->
+        Column(
+            Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(12.dp)).background(pal.panel2).border(1.dp, if (t == "reaction") pal.blue else pal.line, RoundedCornerShape(12.dp))
+                .press {
+                    vm.edit(undo = false) { x -> x.copy(turn = if (t == "action") x.turn.copy(action = true) else x.turn.copy(reaction = true)) }
+                    vm.msg("$n: " + if (t == "action") "действие потрачено" else "реакция потрачена"); ui.close()
+                }.padding(10.dp)
+        ) {
+            Text(n + if (t == "reaction") " · реакция" else "", fontWeight = FontWeight.Bold, color = pal.text)
+            Text(d, fontSize = 12.5.sp, color = pal.muted)
+        }
+    }
+}
+
+@Composable
+private fun NotesSheet(vm: AppVM, c: Character) {
+    val ui = LocalUi.current
+    var t by remember { mutableStateOf(c.notes) }
+    Title("Заметки", size = 22.sp)
+    Spacer(Modifier.height(10.dp))
+    Field("", t, lines = 10) { t = it }
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Btn("Отмена", Modifier.weight(1f), onClick = ui.close)
+        Btn("Сохранить", Modifier.weight(1f), gold = true) { vm.edit { it.copy(notes = t) }; ui.close() }
     }
 }

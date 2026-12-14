@@ -78,7 +78,7 @@ data class Character(
 )
 
 @Serializable
-data class Saved(val chars: List<Character> = emptyList(), val theme: String = "dark", val hpCollapsed: Boolean = false, val tab: Int = 0)
+data class Saved(val chars: List<Character> = emptyList(), val theme: String = "dark", val tabId: String = "fight")
 
 /* ---------- справочники D&D 5e (2024) ---------- */
 data class Ab(val id: String, val short: String, val full: String)
@@ -137,7 +137,12 @@ val STD_REACTION = listOf(
     "Атака при возможности" to "Когда враг, которого ты видишь, выходит из твоей досягаемости, можешь атаковать его рукопашной атакой."
 )
 
-val TABS = listOf("⚡ Ход", "Основное", "Бой", "Магия", "Снаряжение", "Умения", "Описание")
+data class TabDef(val id: String, val icon: String, val name: String)
+val TAB_FIGHT = TabDef("fight", "⚔", "Бой")
+val TAB_HERO = TabDef("hero", "🛡", "Персонаж")
+val TAB_MAGIC = TabDef("magic", "✨", "Магия")
+val TAB_MORE = TabDef("more", "🎒", "Остальное")
+val Character.hasMagic get() = spellcasting.ability.isNotBlank() || spellcasting.slots.isNotEmpty() || spellcasting.spells.isNotEmpty()
 
 /* ---------- вычисления ---------- */
 fun mod(s: Int) = Math.floorDiv(s - 10, 2)

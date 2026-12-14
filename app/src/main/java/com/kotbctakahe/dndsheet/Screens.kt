@@ -3,6 +3,11 @@
 package com.kotbctakahe.dndsheet
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Animatable
@@ -108,6 +113,10 @@ sealed interface Sh {
     data object Rest : Sh
     data class Info(val title: String, val text: String, val mark: String? = null) : Sh
     data class Confirm(val text: String, val yes: () -> Unit) : Sh
+    data object HpPad : Sh
+    data object Std : Sh
+    data object MoneyEdit : Sh
+    data object Notes : Sh
 }
 
 class UiCtl(
@@ -184,17 +193,12 @@ fun ListScreen(vm: AppVM) {
                 Sq("🎨", size = 42.dp, fontSize = 18.sp) { ui.open(Sh.Themes) }
             }
         }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Btn("⤓ Импорт", Modifier.weight(1f), gold = true) { ui.open(Sh.Import) }
-                Btn("＋ Новый", Modifier.weight(1f)) { vm.newChar() }
-            }
-        }
+        item { Btn("＋ Добавить персонажа", Modifier.fillMaxWidth(), gold = true) { ui.open(Sh.Import) } }
         if (vm.chars.isEmpty()) item {
             Column(Modifier.fillMaxWidth().padding(vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("🛡️", fontSize = 54.sp)
                 Spacer(Modifier.height(8.dp))
-                Text("Персонажей пока нет.\nВставь JSON или текст листа, либо создай нового.", color = pal.muted, textAlign = TextAlign.Center)
+                Text("Персонажей пока нет.\nВставь JSON или текст листа — или попробуй пример.", color = pal.muted, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(16.dp))
                 Btn("Загрузить пример (Борг)") { vm.doImport(ui.example())?.let { vm.msg(it) } }
             }
@@ -215,45 +219,76 @@ fun ListScreen(vm: AppVM) {
                 }
             }
         }
-        if (vm.chars.isNotEmpty()) item {
+        if (vm.chars.size > 1) item {
             Btn("Выгрузить всех персонажей в JSON", Modifier.fillMaxWidth(), small = true) { ui.open(Sh.Export(exportJson(vm.chars, false), "characters")) }
         }
     }
 }
 
 /* ---------- лист персонажа ---------- */
+fun tabsFor(c: Character, edit: Boolean): List<TabDef> =
+    listOfNotNull(TAB_FIGHT, TAB_HERO, if (c.hasMagic || edit) TAB_MAGIC else null, TAB_MORE)
+
 @Composable
 fun SheetScreen(vm: AppVM, c: Character) {
     val pal = LocalPal.current
     val scope = rememberCoroutineScope()
-    BackHandler { vm.open(null) }
-    val pager = rememberPagerState(initialPage = vm.tab.coerceIn(0, TABS.lastIndex)) { TABS.size }
-    LaunchedEffect(pager.currentPage) { vm.setTabIndex(pager.currentPage) }
+    BackHandler { if (vm.editMode) vm.editMode = false else vm.open(null) }
+    val tabs = tabsFor(c, vm.editMode)
+    val startIdx = tabs.indexOfFirst { it.id == vm.tabId }.coerceAtLeast(0)
+    val pager = key(tabs.size) { rememberPagerState(initialPage = startIdx) { tabs.size } }
+    LaunchedEffect(pager, pager.currentPage) { tabs.getOrNull(pager.currentPage)?.let { vm.setTab(it.id) } }
+    val cur = tabs.getOrNull(pager.currentPage)?.id ?: "fight"
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         TopBar(vm, c)
-        HpCard(vm, c)
-        AnimatedVisibility(pager.currentPage != 0 && (c.round > 0 || c.effects.isNotEmpty()), enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-            CombatStrip(vm, c)
-        }
-        ScrollableTabRow(
-            selectedTabIndex = pager.currentPage, edgePadding = 12.dp, containerColor = pal.bg, contentColor = pal.gold2, divider = {},
-            modifier = Modifier.padding(top = 6.dp)
-        ) {
-            TABS.forEachIndexed { i, t ->
-                val sel = pager.currentPage == i
-                Tab(selected = sel, onClick = { scope.launch { pager.animateScrollToPage(i) } }, selectedContentColor = pal.gold2, unselectedContentColor = pal.muted,
-                    text = { Text(t, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp) })
+        AnimatedVisibility(vm.editMode, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            Row(
+                Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(pal.onBg).border(1.dp, pal.gold, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("✎ Режим правки", fontWeight = FontWeight.Bold, color = pal.gold2, fontSize = 13.sp)
+                Spacer(Modifier.width(8.dp))
+                Text("нажимай на всё, что хочешь изменить", color = pal.muted, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        HpCard(vm, c)
+        AnimatedVisibility(cur != "fight" && (c.round > 0 || c.effects.isNotEmpty()), enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            CombatStrip(vm, c)
+        }
+        Spacer(Modifier.height(4.dp))
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { page ->
-            when (page) {
-                0 -> TurnTab(vm, c)
-                1 -> MainTab(vm, c)
-                2 -> CombatTab(vm, c)
-                3 -> MagicTab(vm, c)
-                4 -> GearTab(vm, c)
-                5 -> TraitsTab(vm, c)
-                else -> BioTab(vm, c)
+            when (tabs.getOrNull(page)?.id) {
+                "fight" -> FightTab(vm, c)
+                "hero" -> HeroTab(vm, c)
+                "magic" -> MagicTab(vm, c)
+                else -> MoreTab(vm, c)
+            }
+        }
+        BottomNav(tabs, pager.currentPage) { i -> scope.launch { pager.animateScrollToPage(i) } }
+    }
+}
+
+@Composable
+fun BottomNav(tabs: List<TabDef>, current: Int, onSelect: (Int) -> Unit) {
+    val pal = LocalPal.current
+    Row(
+        Modifier.fillMaxWidth().background(pal.panel).border(width = 1.dp, color = pal.line, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+            .navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceAround
+    ) {
+        tabs.forEachIndexed { i, t ->
+            val sel = i == current
+            val bg by animateColorAsState(if (sel) pal.onBg else Color.Transparent, tween(220), label = "navbg")
+            val fg by animateColorAsState(if (sel) pal.gold2 else pal.muted, tween(220), label = "navfg")
+            val sc by animateFloatAsState(if (sel) 1.12f else 1f, spring(dampingRatio = 0.45f, stiffness = 500f), label = "navsc")
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable { onSelect(i) }.padding(vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(Modifier.clip(RoundedCornerShape(50)).background(bg).padding(horizontal = 18.dp, vertical = 4.dp)) {
+                    Text(t.icon, fontSize = 18.sp, modifier = Modifier.graphicsLayer { scaleX = sc; scaleY = sc })
+                }
+                Text(t.name, fontSize = 11.5.sp, color = fg, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
             }
         }
     }
@@ -269,13 +304,16 @@ fun TopBar(vm: AppVM, c: Character) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад", tint = pal.text)
         }
         Spacer(Modifier.width(10.dp))
-        Avatar(c, 42.dp) { ui.pickPortrait() }
+        Avatar(c, 42.dp)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(c.name, fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = pal.text)
             Text(c.subtitle, fontSize = 12.5.sp, color = pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Sq("↶", size = 40.dp, fontSize = 20.sp) { vm.undo() }
+        AnimatedContent(vm.editMode, label = "editbtn", transitionSpec = { (fadeIn(tween(180)) togetherWith fadeOut(tween(120))) }) { e ->
+            if (e) Btn("Готово", gold = true, small = true) { vm.editMode = false }
+            else Sq("✎", size = 40.dp, fontSize = 18.sp) { vm.editMode = true }
+        }
         Spacer(Modifier.width(8.dp))
         Box {
             Box(Modifier.size(40.dp).press { menu = true }.clip(RoundedCornerShape(12.dp)).background(pal.panel).border(1.dp, pal.line, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
@@ -283,11 +321,12 @@ fun TopBar(vm: AppVM, c: Character) {
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = pal.panel) {
                 val close = { menu = false }
+                MenuItem("↶  Отменить последнее", pal.text, close) { vm.undo() }
                 MenuItem("⤴  Экспорт в JSON", pal.text, close) { ui.open(Sh.Export(exportJson(listOf(c), true), c.name)) }
                 MenuItem("🖼  Сменить портрет", pal.text, close) { ui.pickPortrait() }
                 if (c.portrait.isNotBlank()) MenuItem("✕  Убрать портрет", pal.text, close) { vm.setPortrait("") }
-                MenuItem("🎨  Оформление", pal.text, close) { ui.open(Sh.Themes) }
                 MenuItem("☾  Отдых", pal.text, close) { ui.open(Sh.Rest) }
+                MenuItem("🎨  Оформление", pal.text, close) { ui.open(Sh.Themes) }
                 MenuItem("⎘  Дублировать", pal.text, close) { vm.duplicate() }
                 MenuItem("🗑  Удалить персонажа", pal.red, close) { ui.open(Sh.Confirm("Удалить «${c.name}» навсегда?") { vm.deleteActive() }) }
             }
@@ -300,91 +339,41 @@ fun HpCard(vm: AppVM, c: Character) {
     val pal = LocalPal.current
     val ui = LocalUi.current
     val haptic = LocalHapticFeedback.current
-    val focus = LocalFocusManager.current
-    val scope = rememberCoroutineScope()
-    var num by remember { mutableStateOf("") }
-    var src by remember { mutableStateOf("") }
     val flash = remember { Animatable(Color.Transparent) }
-    fun pulse(col: Color) { scope.launch { flash.snapTo(col.copy(alpha = 0.32f)); flash.animateTo(Color.Transparent, tween(700)) } }
-    fun dmg(n: Int) { if (n <= 0) return; vm.damage(n, src.trim()); haptic.performHapticFeedback(HapticFeedbackType.LongPress); pulse(pal.red); num = ""; src = ""; focus.clearFocus() }
-    fun heal(n: Int) { if (n <= 0) return; vm.heal(n, src.trim()); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); pulse(pal.green); num = ""; src = ""; focus.clearFocus() }
-    fun temp(n: Int) { vm.setTemp(n, src.trim()); pulse(pal.blue); num = ""; src = ""; focus.clearFocus() }
-    val big = TextStyle(fontFamily = Serif, fontWeight = FontWeight.ExtraBold, fontSize = 42.sp, color = pal.text)
-
+    LaunchedEffect(vm.flashTick) {
+        if (vm.flashTick == 0L) return@LaunchedEffect
+        val col = when (vm.flashKind) { "dmg" -> pal.red; "heal" -> pal.green; else -> pal.blue }
+        haptic.performHapticFeedback(if (vm.flashKind == "dmg") HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove)
+        flash.snapTo(col.copy(alpha = 0.34f)); flash.animateTo(Color.Transparent, tween(700))
+    }
+    val big = TextStyle(fontFamily = Serif, fontWeight = FontWeight.ExtraBold, fontSize = 40.sp, color = pal.text)
     Panel(
-        Modifier.padding(horizontal = 14.dp).fillMaxWidth().animateContentSize(tween(250))
-            .drawWithContent { drawContent(); drawRect(flash.value) },
+        Modifier.padding(horizontal = 14.dp).fillMaxWidth().animateContentSize(tween(250)).drawWithContent { drawContent(); drawRect(flash.value) },
         brush = Brush.linearGradient(listOf(pal.hpTop, pal.panel)), radius = 20.dp, padding = 14.dp
     ) {
-        if (vm.hpCollapsed) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Rolling(c.hp.current, big.copy(fontSize = 24.sp))
-                Text(" / ${c.hp.max}", color = pal.muted, fontFamily = Serif, fontSize = 15.sp)
-                if (c.hp.temp > 0) Text("  🛡${c.hp.temp}", color = pal.tempTx, fontSize = 13.sp)
-                Spacer(Modifier.width(10.dp))
-                HpBar(c, 8.dp, Modifier.weight(1f))
-                Spacer(Modifier.width(10.dp))
-                Sq("−1", size = 38.dp, color = pal.minus, fontSize = 15.sp) { dmg(1) }
-                Spacer(Modifier.width(6.dp))
-                Sq("+1", size = 38.dp, color = pal.plus, fontSize = 15.sp) { heal(1) }
-                Spacer(Modifier.width(4.dp))
-                Icon(Icons.Default.KeyboardArrowDown, "Развернуть", tint = pal.muted, modifier = Modifier.size(30.dp).clip(CircleShape).clickable { vm.toggleCollapsed() })
-            }
-            return@Panel
-        }
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Caps("Хиты")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { ui.open(Sh.HpPad) }) {
+                Caps("Хиты · нажми, чтобы изменить")
                 Row(verticalAlignment = Alignment.Bottom) {
                     Rolling(c.hp.current, big)
-                    Text(" / ${c.hp.max}", color = pal.muted, fontFamily = Serif, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, modifier = Modifier.padding(bottom = 6.dp))
+                    Text(" / ${c.hp.max}", color = pal.muted, fontFamily = Serif, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, modifier = Modifier.padding(bottom = 6.dp))
+                    AnimatedVisibility(c.hp.temp > 0, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                        Text("  🛡${c.hp.temp}", color = pal.tempTx, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(bottom = 7.dp))
+                    }
                 }
             }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Chip("🛡 ${c.hp.temp} врем.", color = pal.blue, fg = pal.tempTx) { ui.open(Sh.HpEdit) }
-                    Icon(Icons.Default.KeyboardArrowUp, "Свернуть", tint = pal.muted, modifier = Modifier.padding(start = 4.dp).size(28.dp).clip(CircleShape).clickable { vm.toggleCollapsed() })
-                }
-                Chip("✎ изменить") { ui.open(Sh.HpEdit) }
-            }
+            Sq("−1", size = 50.dp, color = pal.minus, fontSize = 17.sp) { vm.damage(1, "") }
+            Spacer(Modifier.width(8.dp))
+            Sq("+1", size = 50.dp, color = pal.plus, fontSize = 17.sp) { vm.heal(1, "") }
         }
         Spacer(Modifier.height(10.dp))
-        HpBar(c, 12.dp)
+        HpBar(c, 10.dp, Modifier.clickable { ui.open(Sh.HpPad) })
         val last = c.log.firstOrNull()
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp).clip(RoundedCornerShape(6.dp)).clickable { ui.open(Sh.Log) }) {
-            Text(
-                if (last == null) "Журнал хитов пуст" else logLabel(last) + (if (last.src.isNotBlank()) " · ${last.src}" else "") + " · " + logChange(last),
-                Modifier.weight(1f), fontSize = 12.5.sp, color = pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
-            Text((if (last != null) fmtTime(last.t) + " · " else "") + "журнал ›", fontSize = 12.5.sp, color = pal.muted)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Sq("−5", size = 48.dp, color = pal.minus, fontSize = 16.sp) { dmg(5) }
-            Sq("−1", size = 48.dp, color = pal.minus, fontSize = 16.sp) { dmg(1) }
-            Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp)).background(pal.panel2).border(1.dp, pal.line, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                if (num.isEmpty()) Text("число", color = pal.muted, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                BasicTextField(
-                    num, { s -> num = s.filter { it.isDigit() }.take(4) }, Modifier.fillMaxWidth(), singleLine = true,
-                    textStyle = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, color = pal.text),
-                    cursorBrush = SolidColor(pal.gold),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { focus.clearFocus() })
-                )
+        if (last != null) {
+            Row(Modifier.fillMaxWidth().padding(top = 7.dp).clip(RoundedCornerShape(6.dp)).clickable { ui.open(Sh.Log) }) {
+                Text(logLabel(last) + (if (last.src.isNotBlank()) " · ${last.src}" else "") + " · " + logChange(last), Modifier.weight(1f), fontSize = 12.5.sp, color = pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(fmtTime(last.t) + " · журнал ›", fontSize = 12.5.sp, color = pal.muted)
             }
-            Sq("+1", size = 48.dp, color = pal.plus, fontSize = 16.sp) { heal(1) }
-            Sq("+5", size = 48.dp, color = pal.plus, fontSize = 16.sp) { heal(5) }
-        }
-        Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(10.dp)).background(pal.panel2).border(1.dp, pal.line, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
-            if (src.isEmpty()) Text("от кого или чего (необязательно)", color = pal.muted, fontSize = 13.5.sp)
-            BasicTextField(src, { src = it.take(60) }, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(fontSize = 14.sp, color = pal.text), cursorBrush = SolidColor(pal.gold),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }))
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Btn("Урон", Modifier.weight(1f), bg = pal.redBg, fg = pal.redTx, border = pal.red) { val n = num.toIntOrNull() ?: 0; if (n > 0) dmg(n) else vm.msg("Введи число") }
-            Btn("Лечение", Modifier.weight(1f), bg = pal.greenBg, fg = pal.greenTx, border = pal.green) { val n = num.toIntOrNull() ?: 0; if (n > 0) heal(n) else vm.msg("Введи число") }
-            Btn("Врем. хиты", Modifier.weight(1f), bg = pal.blueBg, fg = pal.blueTx, border = pal.blue) { temp(num.toIntOrNull() ?: 0) }
         }
         AnimatedVisibility(c.hp.current == 0, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(pal.sunk).border(1.dp, pal.red, RoundedCornerShape(12.dp)).padding(12.dp)) {

@@ -25,8 +25,11 @@ class AppVM(app: Application) : AndroidViewModel(app) {
     var chars by mutableStateOf(listOf<Character>()); private set
     var activeId by mutableStateOf<String?>(null)
     var theme by mutableStateOf("dark"); private set
-    var hpCollapsed by mutableStateOf(false); private set
-    var tab by mutableStateOf(0)
+    var tabId by mutableStateOf("fight")
+    var editMode by mutableStateOf(false)
+    /** Вспышка карточки хитов: dmg / heal / temp и счётчик, чтобы анимация срабатывала каждый раз. */
+    var flashKind by mutableStateOf(""); private set
+    var flashTick by mutableStateOf(0L); private set
     val needsMigration: Boolean = !file.exists()
     var migrationStarted = false
     val messages = Channel<Msg>(Channel.BUFFERED)
@@ -37,14 +40,14 @@ class AppVM(app: Application) : AndroidViewModel(app) {
     init {
         if (!needsMigration) runCatching {
             val s = JSON.decodeFromString(Saved.serializer(), file.readText())
-            chars = s.chars; theme = if (s.theme in THEMES) s.theme else "dark"; hpCollapsed = s.hpCollapsed; tab = s.tab
+            chars = s.chars; theme = if (s.theme in THEMES) s.theme else "dark"; tabId = s.tabId
         }
     }
 
     val active: Character? get() = chars.firstOrNull { it.id == activeId }
 
     /* ---------- сохранение ---------- */
-    private fun snapshot() = Saved(chars, theme, hpCollapsed, tab)
+    private fun snapshot() = Saved(chars, theme, tabId)
     private fun writeNow(s: Saved) {
         runCatching {
             val tmp = File(file.path + ".tmp")
@@ -81,11 +84,11 @@ class AppVM(app: Application) : AndroidViewModel(app) {
     }
 
     /* ---------- общее ---------- */
-    fun open(id: String?) { activeId = id }
+    fun open(id: String?) { activeId = id; editMode = false }
     fun setThemeName(t: String) { theme = t; save() }
-    fun toggleCollapsed() { hpCollapsed = !hpCollapsed; save() }
-    fun setTabIndex(i: Int) { if (tab != i) { tab = i; save() } }
-    fun newChar() { val c = Character(); chars = chars + c; activeId = c.id; tab = TABS.lastIndex; save() }
+    fun setTab(id: String) { if (tabId != id) { tabId = id; save() } }
+    fun newChar() { val c = Character(); chars = chars + c; activeId = c.id; tabId = "more"; editMode = true; save() }
+    private fun flash(k: String) { flashKind = k; flashTick = System.nanoTime() }
     fun duplicate() { val c = active ?: return; val d = c.copy(id = uid(), name = c.name + " (копия)", log = emptyList()); chars = chars + d; activeId = d.id; save(); msg("Создана копия") }
     fun deleteActive() { val c = active ?: return; chars = chars.filter { it.id != c.id }; activeId = null; save(); msg("«${c.name}» удалён") }
     fun setPortrait(data: String) = edit(undo = false) { it.copy(portrait = data) }
@@ -93,7 +96,7 @@ class AppVM(app: Application) : AndroidViewModel(app) {
     fun doImport(text: String): String? = try {
         val list = importAny(text)
         chars = chars + list
-        if (list.size == 1) { activeId = list[0].id; tab = 0 }
+        if (list.size == 1) { activeId = list[0].id; tabId = "fight"; editMode = false }
         save()
         msg(if (list.size == 1) "✓ ${list[0].name} импортирован" else "Импортировано: ${list.size}")
         null
@@ -122,6 +125,7 @@ class AppVM(app: Application) : AndroidViewModel(app) {
             val ds = if (it.hp.current == 0 && left > 0) it.deathSaves.copy(fail = minOf(3, it.deathSaves.fail + 1)) else it.deathSaves
             it.copy(hp = it.hp.copy(temp = it.hp.temp - t, current = maxOf(0, it.hp.current - left)), deathSaves = ds).logged("dmg", n, src, it)
         }
+        flash("dmg")
         if (c.effects.any { it.conc }) msg("◎ −$n. Концентрация: спасбросок ТЕЛ, Сл ${(n / 2).coerceIn(10, 30)}", undo = true, long = true)
         else msg("−$n урона" + (if (src.isNotBlank()) " · $src" else ""), undo = true)
     }
@@ -131,10 +135,12 @@ class AppVM(app: Application) : AndroidViewModel(app) {
             val ds = if (it.hp.current == 0) DeathSaves() else it.deathSaves
             it.copy(hp = it.hp.copy(current = minOf(it.hp.max, it.hp.current + n)), deathSaves = ds).logged("heal", n, src, it)
         }
+        flash("heal")
         msg("+$n хитов" + (if (src.isNotBlank()) " · $src" else ""), undo = true)
     }
     fun setTemp(n: Int, src: String) {
         edit { it.copy(hp = it.hp.copy(temp = maxOf(0, n))).logged("temp", n, src, it) }
+        flash("temp")
         msg("🛡 Временные хиты: $n", undo = true)
     }
     fun setHp(cur: Int, max: Int, temp: Int) = edit {
@@ -198,6 +204,7 @@ class AppVM(app: Application) : AndroidViewModel(app) {
                 val before = n
                 n = n.copy(hp = n.hp.copy(temp = a.temp)).logged("temp", a.temp, a.name, before)
                 text += " · +${a.temp} врем. хитов"
+                flash("temp")
             }
             if (a.dur > 0) {
                 var eff = n.effects
