@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14110f">
+<title>Лист персонажа</title>
+<style>
+:root{
+  --bg:#14110f; --panel:#1e1916; --panel2:#28211d; --line:#3a2f28;
+  --text:#f1e7da; --muted:#a6978a; --gold:#d9ad5b; --gold2:#f0cf86;
+  --red:#d0503f; --red2:#8e2f24; --green:#71b062; --blue:#6c9bd8; --violet:#a07ad8;
+  --r:14px;
+  --serif: Georgia, "Noto Serif", "Times New Roman", serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{min-height:100vh;padding-bottom:env(safe-area-inset-bottom)}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,select,textarea{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:100%;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--gold)}
+textarea{resize:vertical;min-height:70px}
+input[type=number]{-moz-appearance:textfield}
+input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0}
+.muted{color:var(--muted)}
+.wrap{max-width:720px;margin:0 auto;padding:0 14px}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:20;background:linear-gradient(var(--bg) 80%,transparent);padding:12px 0 6px}
+.top .row{display:flex;align-items:center;gap:10px}
+.icon{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--panel);border:1px solid var(--line);font-size:20px;flex:none}
+.icon:active{transform:scale(.95)}
+.title{flex:1;min-width:0}
+.title h1{font-size:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title .sub{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* list */
+.brand{display:flex;align-items:center;gap:12px;padding:18px 0 8px}
+.brand .logo{width:46px;height:46px;border-radius:14px;background:radial-gradient(circle at 30% 30%,var(--gold2),var(--gold) 45%,#7a5524);display:grid;place-items:center;color:#2a1b0b;font:800 22px var(--serif);box-shadow:0 4px 18px #d9ad5b33}
+.brand h1{font-size:24px}
+.cards{display:grid;gap:12px;margin-top:10px}
+.ccard{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;gap:14px;align-items:center;text-align:left;width:100%}
+.ccard:active{background:var(--panel2)}
+.avatar{width:54px;height:54px;border-radius:50%;flex:none;display:grid;place-items:center;font:700 22px var(--serif);background:var(--panel2);border:2px solid var(--gold);color:var(--gold2)}
+.ccard .info{flex:1;min-width:0}
+.ccard h3{font-size:18px}
+.ccard .meta{font-size:13px;color:var(--muted);margin:2px 0 8px}
+.bar{height:8px;border-radius:6px;background:#0d0b0a;overflow:hidden;position:relative}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;transition:width .25s,background .25s}
+.bar b{position:absolute;top:0;bottom:0;background:var(--blue);opacity:.85;border-radius:6px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+.btn{padding:12px 14px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);font-weight:600;text-align:center}
+.btn:active{transform:scale(.98)}
+.btn.gold{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#2a1b0b;border-color:transparent}
+.btn.red{background:var(--red2);border-color:var(--red)}
+.btn.green{background:#2f4a29;border-color:var(--green)}
+.btn.blue{background:#22354f;border-color:var(--blue)}
+.btn.sm{padding:7px 10px;font-size:13px;border-radius:10px}
+.empty{text-align:center;padding:40px 16px;color:var(--muted)}
+.empty .big{font-size:52px;margin-bottom:8px}
+
+/* hp */
+.hp{background:linear-gradient(160deg,#2a1d19,var(--panel));border:1px solid var(--line);border-radius:18px;padding:14px;margin-top:4px}
+.hp .head{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
+.hp .num{font:800 40px/1 var(--serif);letter-spacing:-1px}
+.hp .num small{font-size:20px;color:var(--muted);font-weight:600}
+.hp .lbl{font-size:12px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);font-size:13px;white-space:nowrap}
+.chip.temp{border-color:var(--blue);color:#bcd3f2}
+.hp .bar{height:12px;margin:12px 0}
+.hp .ctrl{display:grid;grid-template-columns:repeat(2,48px) 1fr repeat(2,48px);gap:8px}
+.hp .ctrl button{height:46px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);font-weight:700}
+.hp .ctrl button.m{color:#f09a8e}
+.hp .ctrl button.p{color:#a6dc98}
+.hp .ctrl input{height:46px;text-align:center;font-size:20px;font-weight:700}
+.hp .ops{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}
+.hp .ops .btn{padding:11px 6px}
+.death{margin-top:12px;padding:10px;border-radius:12px;background:#120e0c;border:1px dashed var(--red)}
+.death .r{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+
+/* stats strip */
+.strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 6px;text-align:center}
+.stat .v{font:700 20px var(--serif)}
+.stat .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px}
+.stat input{text-align:center;font:700 20px var(--serif);padding:0;background:none;border:0;height:28px}
+.stat.on{border-color:var(--gold);background:#3a2c17}
+.stat.on .v{color:var(--gold2)}
+.conds{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.conds .chip{border-color:var(--red);color:#f3b2a8}
+
+/* tabs */
+.tabs{position:sticky;top:62px;z-index:15;background:var(--bg);display:flex;gap:6px;overflow-x:auto;padding:12px 0 8px;margin-top:4px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{padding:9px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--line);white-space:nowrap;font-weight:600;color:var(--muted)}
+.tab.on{background:var(--gold);color:#2a1b0b;border-color:var(--gold)}
+
+.sec{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin:10px 0}
+.sec>h2{font-size:17px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sec>h2 .btn{font-family:system-ui,sans-serif}
+
+/* abilities */
+.abil{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ab{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 6px 6px;text-align:center;position:relative}
+.ab .n{font-size:11px;letter-spacing:1px;color:var(--muted);font-weight:700}
+.ab .mod{font:800 28px/1.1 var(--serif);color:var(--gold2)}
+.ab .sc{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:4px}
+.ab .sc button{width:26px;height:30px;flex:none;border-radius:8px;background:var(--panel);border:1px solid var(--line);font-weight:700}
+.ab .sc input{width:100%;min-width:0;max-width:44px;text-align:center;padding:4px 2px;font-weight:700}
+.ab .save{margin-top:6px;font-size:12px;display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:4px;border-radius:8px}
+.dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--muted);display:inline-block;flex:none}
+.dot.on{background:var(--gold);border-color:var(--gold)}
+.dot.ex{background:var(--gold);border-color:var(--gold2);box-shadow:0 0 0 3px #d9ad5b55}
+
+.rows{display:flex;flex-direction:column}
+.rowi{width:100%;text-align:left;display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid #2f2621}
+.rowi:last-child{border-bottom:0}
+.rowi .nm{flex:1}
+.rowi .ab3{font-size:11px;color:var(--muted);width:32px}
+.rowi .val{font-weight:800;width:40px;text-align:right;font-family:var(--serif);font-size:17px}
+.rowi.prof .nm{color:var(--gold2)}
+
+/* lists */
+.item{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
+.item .r{display:flex;gap:8px;align-items:center}
+.item .r+.r{margin-top:8px}
+.item .x{width:36px;height:36px;border-radius:10px;flex:none;color:#e69a90;background:#2d1b18;border:1px solid #4a2a25}
+.view{cursor:pointer}
+.view .t{font-weight:700}
+.view .s{font-size:13px;color:var(--muted);margin-top:2px;white-space:pre-wrap}
+.atk{display:flex;align-items:center;gap:10px}
+.atk .bonus{font:800 20px var(--serif);color:var(--gold2);min-width:44px;text-align:center;background:var(--panel);border-radius:10px;padding:6px 4px}
+.atk .dmg{font-size:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.field label{display:block;font-size:12px;color:var(--muted);margin:0 0 4px 2px}
+.field{margin-bottom:8px}
+
+.pips{display:flex;flex-wrap:wrap;gap:7px}
+.pip{width:26px;height:26px;border-radius:50%;border:2px solid var(--violet);background:var(--violet);box-shadow:0 0 10px #a07ad855}
+.pip.used{background:transparent;box-shadow:none;opacity:.6}
+.res .pip{border-color:var(--gold);background:var(--gold);box-shadow:0 0 10px #d9ad5b44}
+.res .pip.used{background:transparent;box-shadow:none}
+.counter{display:flex;align-items:center;gap:8px}
+.counter button{width:36px;height:36px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-weight:800;font-size:18px}
+.counter .c{min-width:56px;text-align:center;font:700 18px var(--serif)}
+.money{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.money .field input{text-align:center;padding:7px 2px}
+.coin{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:middle}
+.condpick{display:flex;flex-wrap:wrap;gap:6px}
+.condpick button{padding:7px 11px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);font-size:13px}
+.condpick button.on{background:var(--red2);border-color:var(--red);color:#ffd9d3}
+.lvlbadge{font-size:12px;color:var(--muted);font-weight:600;font-family:system-ui,sans-serif}
+
+/* modal */
+#modal{position:fixed;inset:0;z-index:50;display:none}
+#modal.open{display:block}
+#modal .bg{position:absolute;inset:0;background:#000a;animation:fade .15s}
+#modal .sheet{position:absolute;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:var(--panel);border-top:1px solid var(--line);border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));animation:up .2s}
+#modal .sheet .inner{max-width:680px;margin:0 auto}
+#modal h2{font-size:20px;margin-bottom:12px}
+#modal .grab{width:44px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px}
+.menu button{display:flex;width:100%;padding:14px 8px;border-bottom:1px solid var(--line);gap:12px;align-items:center;text-align:left}
+.menu button:last-child{border:0}
+.menu button.danger{color:#f09a8e}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+@keyframes fade{from{opacity:0}}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000d;border:1px solid var(--line);color:var(--text);padding:10px 16px;border-radius:999px;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap}
+#toast.show{opacity:1}
+.float{animation:pop .5s}
+@keyframes pop{0%{transform:scale(1)}30%{transform:scale(1.12)}100%{transform:scale(1)}}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+pre.code{background:#0d0b0a;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12px;overflow:auto;max-height:40vh}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="modal"></div>
+<div id="toast"></div>
+<script>
+"use strict";
+/* ====== справочники (D&D 5e 2024) ====== */
+const AB = [["str","СИЛ","Сила"],["dex","ЛОВ","Ловкость"],["con","ТЕЛ","Телосложение"],["int","ИНТ","Интеллект"],["wis","МДР","Мудрость"],["cha","ХАР","Харизма"]];
+const ABN = Object.fromEntries(AB.map(a=>[a[0],a]));
+const SKILLS = [
+ ["acrobatics","Акробатика","dex"],["animal","Уход за животными","wis"],["arcana","Магия","int"],
+ ["athletics","Атлетика","str"],["deception","Обман","cha"],["history","История","int"],
+ ["insight","Проницательность","wis"],["intimidation","Запугивание","cha"],["investigation","Анализ","int"],
+ ["medicine","Медицина","wis"],["nature","Природа","int"],["perception","Восприятие","wis"],
+ ["performance","Выступление","cha"],["persuasion","Убеждение","cha"],["religion","Религия","int"],
+ ["sleight","Ловкость рук","dex"],["stealth","Скрытность","dex"],["survival","Выживание","wis"]];
+const CONDS = [["blinded","Ослеплён"],["charmed","Очарован"],["deafened","Оглох"],["frightened","Испуган"],["grappled","Схвачен"],["incapacitated","Недееспособен"],["invisible","Невидим"],["paralyzed","Парализован"],["petrified","Окаменел"],["poisoned","Отравлен"],["prone","Лежит"],["restrained","Опутан"],["stunned","Ошеломлён"],["unconscious","Без сознания"],["raging","В ярости"],["concentrating","Концентрация"]];
+const CONDN = Object.fromEntries(CONDS);
+const TABS = [["main","Основное"],["combat","Бой"],["magic","Магия"],["gear","Снаряжение"],["traits","Умения"],["bio","Описание"]];
+
+/* ====== утилиты ====== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = (v, d=0) => { const n = Number(String(v ?? "").replace(",", ".")); return Number.isFinite(n) ? n : d; };
+const int = (v, d=0) => Math.trunc(num(v, d));
+const sg = n => (n >= 0 ? "+" : "−") + Math.abs(n);
+const mod = s => Math.floor((s - 10) / 2);
+const pbOf = l => 2 + Math.floor((Math.max(1, l) - 1) / 4);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const clone = o => JSON.parse(JSON.stringify(o));
+function getP(o, p){ return p.split(".").reduce((a, k) => a == null ? a : a[k], o); }
+function setP(o, p, v){ const k = p.split("."); const last = k.pop(); const t = k.reduce((a, x) => (a[x] ??= {}), o); t[last] = v; }
+
+/* ====== модель ====== */
+function blank(){
+  return {
+    id: uid(), format: "dnd-sheet", version: 1,
+    name: "Новый герой", player: "", species: "", class: "", subclass: "", background: "", alignment: "",
+    level: 1, xp: 0,
+    abilities: {str:10,dex:10,con:10,int:10,wis:10,cha:10},
+    saves: [], skills: {},
+    hp: {max: 10, current: 10, temp: 0},
+    hitDice: {die: "d8", total: 1, used: 0},
+    ac: 10, acNote: "", speed: 30, initiativeBonus: 0, proficiencyBonus: null,
+    deathSaves: {success: 0, fail: 0}, conditions: [], exhaustion: 0, heroicInspiration: false,
+    senses: "",
+    attacks: [],
+    spellcasting: {ability: "", slots: {}, spells: []},
+    resources: [],
+    inventory: [], money: {cp:0, sp:0, ep:0, gp:0, pp:0},
+    features: [],
+    proficiencies: {armor: "", weapons: "", tools: "", languages: ""},
+    appearance: "", backstory: "", notes: ""
+  };
+}
+const ABALIAS = {strength:"str",dexterity:"dex",constitution:"con",intelligence:"int",wisdom:"wis",charisma:"cha",
+  "сила":"str","ловкость":"dex","телосложение":"con","интеллект":"int","мудрость":"wis","харизма":"cha",
+  "сил":"str","лов":"dex","тел":"con","инт":"int","мдр":"wis","хар":"cha"};
+const abKey = k => { k = String(k).toLowerCase().trim(); return ABN[k] ? k : ABALIAS[k] || null; };
+const SKALIAS = Object.fromEntries(SKILLS.flatMap(s => [[s[0], s[0]], [s[1].toLowerCase(), s[0]]]));
+Object.assign(SKALIAS, {"animal handling":"animal","animal_handling":"animal","sleight of hand":"sleight","sleight_of_hand":"sleight"});
+
+function normalize(r){
+  const c = blank();
+  if (!r || typeof r !== "object") throw new Error("Это не объект персонажа");
+  const str = v => v == null ? "" : String(v);
+  ["name","player","subclass","background","alignment","acNote","senses","appearance","backstory","notes"].forEach(k => { if (r[k] != null) c[k] = str(r[k]); });
+  c.species = str(r.species ?? r.race ?? "");
+  c.class = str(r.class ?? r.className ?? "");
+  c.level = Math.max(1, Math.min(20, int(r.level, 1)));
+  c.xp = int(r.xp, 0);
+  const ab = r.abilities ?? r.stats ?? {};
+  for (const [k, v] of Object.entries(ab)) { const kk = abKey(k); if (kk) c.abilities[kk] = int(typeof v === "object" ? (v.score ?? v.value) : v, 10); }
+  const sv = r.saves ?? r.savingThrows ?? [];
+  c.saves = (Array.isArray(sv) ? sv : Object.keys(sv).filter(k => sv[k])).map(abKey).filter(Boolean);
+  const sk = r.skills ?? {};
+  if (Array.isArray(sk)) sk.forEach(x => { const id = SKALIAS[String(x).toLowerCase()]; if (id) c.skills[id] = 1; });
+  else for (const [k, v] of Object.entries(sk)) { const id = SKALIAS[k.toLowerCase()]; if (id) c.skills[id] = v === "expertise" || v === 2 ? 2 : v ? 1 : 0; }
+  const hp = r.hp ?? {};
+  if (typeof hp === "number") c.hp = {max: hp, current: hp, temp: 0};
+  else { c.hp.max = int(hp.max ?? r.maxHp, 10); c.hp.current = int(hp.current ?? hp.max ?? r.maxHp, c.hp.max); c.hp.temp = int(hp.temp, 0); }
+  const hd = r.hitDice ?? {};
+  if (typeof hd === "string") { const m = hd.match(/(\d+)\s*[кkdд]\s*(\d+)/i); if (m) c.hitDice = {die: "d" + m[2], total: int(m[1], 1), used: 0}; }
+  else c.hitDice = {die: str(hd.die || "d8").replace(/^[кд]/i, "d"), total: int(hd.total, c.level), used: int(hd.used, 0)};
+  c.ac = int(r.ac ?? r.armorClass, 10);
+  c.speed = int(r.speed, 30);
+  c.initiativeBonus = int(r.initiativeBonus, 0);
+  c.proficiencyBonus = r.proficiencyBonus == null || r.proficiencyBonus === "" ? null : int(r.proficiencyBonus);
+  c.deathSaves = {success: int(r.deathSaves?.success, 0), fail: int(r.deathSaves?.fail, 0)};
+  c.conditions = Array.isArray(r.conditions) ? r.conditions.map(String) : [];
+  c.exhaustion = Math.max(0, Math.min(6, int(r.exhaustion, 0)));
+  c.heroicInspiration = !!(r.heroicInspiration ?? r.inspiration);
+  c.attacks = (r.attacks ?? r.weapons ?? []).map(a => ({name: str(a.name), bonus: str(a.bonus ?? a.toHit ?? ""), damage: str(a.damage ?? ""), notes: str(a.notes ?? a.properties ?? "")}));
+  const sc = r.spellcasting ?? {};
+  c.spellcasting.ability = abKey(sc.ability || "") || "";
+  const sl = sc.slots ?? {};
+  if (Array.isArray(sl)) sl.forEach((v, i) => { if (int(v)) c.spellcasting.slots[i + 1] = {max: int(v), used: 0}; });
+  else for (const [k, v] of Object.entries(sl)) { const mx = typeof v === "object" ? int(v.max) : int(v); if (mx > 0) c.spellcasting.slots[int(k)] = {max: mx, used: typeof v === "object" ? int(v.used) : 0}; }
+  c.spellcasting.spells = (sc.spells ?? r.spells ?? []).map(s => typeof s === "string" ? {name: s, level: 0, prepared: true, notes: ""} : {name: str(s.name), level: int(s.level, 0), prepared: s.prepared !== false, notes: str(s.notes ?? s.description ?? "")});
+  c.resources = (r.resources ?? []).map(x => ({name: str(x.name), max: Math.max(0, int(x.max, 1)), used: int(x.used, 0), shortRest: x.shortRest === "all" ? "all" : int(x.shortRest, 0), notes: str(x.notes ?? "")}));
+  c.inventory = (r.inventory ?? r.equipment ?? []).map(i => typeof i === "string" ? {name: i, qty: 1, notes: ""} : {name: str(i.name), qty: int(i.qty ?? i.quantity, 1), notes: str(i.notes ?? "")});
+  const m = r.money ?? {};
+  for (const k of ["cp","sp","ep","gp","pp"]) c.money[k] = int(m[k], 0);
+  c.features = (r.features ?? []).map(f => typeof f === "string" ? {name: f, source: "", text: ""} : {name: str(f.name), source: str(f.source ?? ""), text: str(f.text ?? f.description ?? "")});
+  const p = r.proficiencies ?? {};
+  if (typeof p === "string") c.proficiencies.tools = p;
+  else for (const k of ["armor","weapons","tools","languages"]) c.proficiencies[k] = str(Array.isArray(p[k]) ? p[k].join(", ") : p[k] ?? "");
+  if (r.languages && !c.proficiencies.languages) c.proficiencies.languages = str(Array.isArray(r.languages) ? r.languages.join(", ") : r.languages);
+  return c;
+}
+function exportable(c){ const o = clone(c); delete o.id; return o; }
+
+/* ====== пример: Борг ====== */
+const EXAMPLE = {
+  format:"dnd-sheet", version:1, name:"Борг", class:"Варвар", subclass:"Берсерк (с 3 уровня)", level:1,
+  species:"Орк", background:"Солдат", alignment:"Хаотично-доброе",
+  abilities:{str:17,dex:14,con:16,int:8,wis:12,cha:10},
+  saves:["str","con"], skills:{athletics:1,intimidation:1,perception:1,survival:1},
+  hp:{max:17,current:16,temp:0}, hitDice:{die:"d12",total:1,used:0},
+  ac:15, acNote:"Защита без доспехов: 10 + ЛОВ + ТЕЛ", speed:30, heroicInspiration:true, senses:"Тёмное зрение 120 фт.",
+  attacks:[
+    {name:"Секира",bonus:"+5",damage:"1к12+3 рубящий",notes:"Двуручное, тяжёлое. Мастерство: Прорубание (Cleave)"},
+    {name:"Ручной топор (атака 1)",bonus:"+5",damage:"1к6+3 рубящий",notes:"Лёгкое, метательное (20/60). Мастерство: Выпад (Nick)"},
+    {name:"Ручной топор (Выпад)",bonus:"+5",damage:"1к6 рубящий (+2 Ярость)",notes:"Часть действия Атака, не тратит бонусное действие"},
+    {name:"Метательное копьё",bonus:"+5",damage:"1к6+3 колющий",notes:"Метательное (30/120)"}],
+  resources:[
+    {name:"Ярость",max:2,used:0,shortRest:1,notes:"Бонусное действие: +2 к урону, сопротивление урону, преимущество на Силу"},
+    {name:"Выброс адреналина",max:2,used:0,shortRest:1,notes:"Бонусное действие: Рывок и +2 временных хита"},
+    {name:"Непоколебимая стойкость",max:1,used:0,shortRest:0,notes:"При падении до 0 хитов остаётся 1 хит"}],
+  features:[
+    {name:"Тёмное зрение",source:"Вид",text:"120 футов."},
+    {name:"Выброс адреналина",source:"Вид",text:"Бонусным действием Рывок и +2 временных хита. 2 раза; 1 заряд за короткий отдых, все за длинный."},
+    {name:"Непоколебимая стойкость",source:"Вид",text:"При 0 хитах остаётся 1 хит. Восстанавливается за длинный отдых."},
+    {name:"Защита без доспехов",source:"Класс",text:"КД = 10 + Ловкость + Телосложение."},
+    {name:"Ярость",source:"Класс",text:"Бонусным действием: +2 к урону, сопротивление урону, преимущество на проверки Силы. 1 заряд за короткий отдых, все за длинный."},
+    {name:"Оружейное мастерство",source:"Класс",text:"Секира: Прорубание (Cleave). Ручной топор: Выпад (Nick)."},
+    {name:"Крепыш (Tough)",source:"Черта",text:"+2 хита за каждый уровень (уже учтено)."}],
+  inventory:[
+    {name:"Секира",qty:1},{name:"Ручной топор",qty:2},{name:"Метательное копьё",qty:2},
+    {name:"Набор путешественника",qty:1},{name:"Походная одежда",qty:1},{name:"Лом",qty:1},{name:"Крюк-кошка",qty:1},
+    {name:"Странная безделушка",qty:1,notes:"Борг считает её невероятно ценной"},{name:"Знаки отличия",qty:1},{name:"Игровые кости",qty:1}],
+  money:{cp:67,sp:0,ep:0,gp:10,pp:0},
+  proficiencies:{armor:"Лёгкие, средние, щиты",weapons:"Простое, воинское",tools:"Игровые кости",languages:"Общий"},
+  notes:"Предыстория Солдат: +2 Сила, +1 Телосложение.\n\nКак играет в бою: против одной цели или на расстоянии бьёт двумя топорами с Выпадом (Nick), бонусное действие остаётся на Ярость или Рывок. Против толпы берёт Секиру и рубит двоих через Прорубание (Cleave).\n\nПомнить: в 2024 Ярость и Выброс адреналина восстанавливают по 1 заряду на коротком отдыхе. Подкласс выбирается на 3 уровне.\n\nФразы для отыгрыша:\n• «Борг понял план! Борг идёт ломать вот того большого!»\n• «Зачем открывать дверь ключом, если есть лом?»\n• «Эй, ты слишком сложно говоришь. Покажи пальцем, кто плохой».\n• «Борг хотел сделать как лучше, честно!»\n• «О, драка? Отлично, Борг как раз заскучал!»"
+};
+
+/* ====== хранилище ====== */
+const KEY = "dndsheet.v1";
+let S = {chars: [], active: null, tab: "main"};
+try { const raw = localStorage.getItem(KEY); if (raw) { const d = JSON.parse(raw); S.chars = (d.chars || []).map(x => Object.assign(normalize(x), {id: x.id || uid()})); S.tab = d.tab || "main"; } } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({chars: S.chars, tab: S.tab})); } catch (e) {} };
+const hist = {};
+const cur = () => S.chars.find(c => c.id === S.active);
+function commit(fn, opts = {}){
+  const c = cur(); if (!c) return;
+  (hist[c.id] ??= []).push(JSON.stringify(c)); if (hist[c.id].length > 60) hist[c.id].shift();
+  fn(c); save(); if (!opts.silent) render();
+}
+function undo(){
+  const c = cur(); const h = hist[c?.id]; if (!h?.length) return toast("Нечего отменять");
+  const prev = JSON.parse(h.pop()); Object.assign(c, prev); save(); render(); toast("Отменено");
+}
+
+/* ====== вычисления ====== */
+const PB = c => c.proficiencyBonus ?? pbOf(c.level);
+const M = (c, a) => mod(c.abilities[a]);
+const saveB = (c, a) => M(c, a) + (c.saves.includes(a) ? PB(c) : 0);
+const skillB = (c, id) => { const s = SKILLS.find(x => x[0] === id); const p = c.skills[id] || 0; return M(c, s[2]) + p * PB(c); };
+const init = c => M(c, "dex") + c.initiativeBonus;
+const passive = c => 10 + skillB(c, "perception");
+function hpColor(c){ const r = c.hp.max ? c.hp.current / c.hp.max : 0; return r > .5 ? "var(--green)" : r > .25 ? "#d9a43a" : "var(--red)"; }
+function hpBar(c){
+  const tot = Math.max(c.hp.max, c.hp.current + c.hp.temp);
+  const w = tot ? c.hp.current / tot * 100 : 0, t = tot ? c.hp.temp / tot * 100 : 0;
+  return `<div class="bar"><i style="width:${w}%;background:${hpColor(c)}"></i>${c.hp.temp ? `<b style="left:${w}%;width:${t}%"></b>` : ""}</div>`;
+}
+
+/* ====== HP ====== */
+function damage(n){ if (n <= 0) return; commit(c => {
+  const wasZero = c.hp.current === 0;
+  const t = Math.min(c.hp.temp, n); c.hp.temp -= t; n -= t;
+  c.hp.current = Math.max(0, c.hp.current - n);
+  if (wasZero && n > 0) c.deathSaves.fail = Math.min(3, c.deathSaves.fail + 1);
+}); flash(); }
+function heal(n){ if (n <= 0) return; commit(c => {
+  if (c.hp.current === 0) c.deathSaves = {success: 0, fail: 0};
+  c.hp.current = Math.min(c.hp.max, c.hp.current + n);
+}); flash(); }
+function setTemp(n){ commit(c => { c.hp.temp = Math.max(0, n); }); flash(); }
+function flash(){ const e = $(".hp .num"); if (e) { e.classList.remove("float"); void e.offsetWidth; e.classList.add("float"); } }
+function hpInput(){ const v = int($("#hpn")?.value, 0); return v; }
+
+/* ====== отдых ====== */
+function shortRest(){ commit(c => {
+  c.resources.forEach(r => { if (r.shortRest === "all") r.used = 0; else if (r.shortRest > 0) r.used = Math.max(0, r.used - r.shortRest); });
+}); closeModal(); toast("Короткий отдых: заряды восстановлены"); }
+function longRest(){ commit(c => {
+  c.hp.current = c.hp.max; c.hp.temp = 0; c.hitDice.used = 0;
+  c.deathSaves = {success: 0, fail: 0};
+  Object.values(c.spellcasting.slots).forEach(s => s.used = 0);
+  c.resources.forEach(r => r.used = 0);
+  c.exhaustion = Math.max(0, c.exhaustion - 1);
+}); closeModal(); toast("Длинный отдых: всё восстановлено"); }
+
+/* ====== рендер ====== */
+const app = $("#app");
+function render(){
+  const c = cur();
+  if (!c) { S.active = null; app.innerHTML = renderList(); return; }
+  const y = window.scrollY;
+  app.innerHTML = renderSheet(c);
+  window.scrollTo(0, y);
+}
+function initials(n){ return esc((n || "?").trim().split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase()); }
+function renderList(){
+  const list = S.chars.map(c => `
+    <button class="ccard" data-a="open" data-v="${c.id}">
+      <div class="avatar">${initials(c.name)}</div>
+      <div class="info">
+        <h3>${esc(c.name)}</h3>
+        <div class="meta">${esc([c.species, c.class && c.class + " " + c.level].filter(Boolean).join(" · ") || "Уровень " + c.level)}</div>
+        ${hpBar(c)}
+        <div class="meta" style="margin:6px 0 0">ХП ${c.hp.current}/${c.hp.max}${c.hp.temp ? " +" + c.hp.temp : ""} · КД ${c.ac}</div>
+      </div>
+    </button>`).join("");
+  return `<div class="wrap">
+    <div class="brand"><div class="logo">d20</div><div><h1>Лист персонажа</h1><div class="muted" style="font-size:13px">D&D 5e · 2024</div></div></div>
+    <div class="actions">
+      <button class="btn gold" data-a="import">⤓ Импорт JSON</button>
+      <button class="btn" data-a="new">＋ Новый</button>
+    </div>
+    ${S.chars.length ? `<div class="cards">${list}</div>
+      <div class="actions" style="grid-template-columns:1fr"><button class="btn sm" data-a="exportAll">Выгрузить всех персонажей в JSON</button></div>`
+    : `<div class="empty"><div class="big">🛡️</div>Персонажей пока нет.<br>Вставь JSON или создай нового.<div class="actions" style="grid-template-columns:1fr;max-width:260px;margin:18px auto"><button class="btn" data-a="example">Загрузить пример (Борг)</button></div></div>`}
+  </div>`;
+}
+
+function renderSheet(c){
+  const sub = [c.species, [c.class, c.subclass && `(${c.subclass})`].filter(Boolean).join(" "), "ур. " + c.level].filter(Boolean).join(" · ");
+  const ds = c.hp.current === 0 ? `<div class="death">
+      <div style="font-weight:700;color:#f3b2a8">Спасброски от смерти</div>
+      <div class="r"><span>Успехи</span><span>${[0,1,2].map(i => `<button class="dot ${i < c.deathSaves.success ? "on" : ""}" style="width:22px;height:22px;margin-left:6px" data-a="ds" data-v="success:${i}"></button>`).join("")}</span></div>
+      <div class="r"><span>Провалы</span><span>${[0,1,2].map(i => `<button class="dot ${i < c.deathSaves.fail ? "on" : ""}" style="width:22px;height:22px;margin-left:6px;${i < c.deathSaves.fail ? "background:var(--red);border-color:var(--red)" : ""}" data-a="ds" data-v="fail:${i}"></button>`).join("")}</span></div>
+    </div>` : "";
+  const conds = c.conditions.length || c.exhaustion ? `<div class="conds">${c.exhaustion ? `<span class="chip">Истощение ${c.exhaustion}</span>` : ""}${c.conditions.map(k => `<button class="chip" data-a="tab" data-v="combat">${esc(CONDN[k] || k)}</button>`).join("")}</div>` : "";
+  return `<div class="wrap">
+  <div class="top"><div class="row">
+    <button class="icon" data-a="back" aria-label="Назад">‹</button>
+    <div class="title"><h1>${esc(c.name)}</h1><div class="sub">${esc(sub)}</div></div>
+    <button class="icon" data-a="undo" aria-label="Отменить">↶</button>
+    <button class="icon" data-a="menu" aria-label="Меню">⋯</button>
+  </div></div>
+
+  <div class="hp">
+    <div class="head">
+      <div><div class="lbl">Хиты</div><div class="num">${c.hp.current}<small> / ${c.hp.max}</small></div></div>
+      <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+        <button class="chip temp" data-a="editHp">🛡 ${c.hp.temp} врем.</button>
+        <button class="chip" data-a="editHp">✎ изменить</button>
+      </div>
+    </div>
+    ${hpBar(c)}
+    <div class="ctrl">
+      <button class="m" data-a="dmg" data-v="5">−5</button>
+      <button class="m" data-a="dmg" data-v="1">−1</button>
+      <input id="hpn" type="number" inputmode="numeric" placeholder="число">
+      <button class="p" data-a="heal" data-v="1">+1</button>
+      <button class="p" data-a="heal" data-v="5">+5</button>
+    </div>
+    <div class="ops">
+      <button class="btn red" data-a="dmgN">Урон</button>
+      <button class="btn green" data-a="healN">Лечение</button>
+      <button class="btn blue" data-a="tempN">Врем. хиты</button>
+    </div>
+    ${ds}
+  </div>
+
+  <div class="strip">
+    <div class="stat"><div class="k">КД</div><input type="number" inputmode="numeric" data-p="ac" value="${c.ac}"></div>
+    <div class="stat"><div class="k">Инициатива</div><div class="v">${sg(init(c))}</div></div>
+    <div class="stat"><div class="k">Скорость</div><input type="number" inputmode="numeric" data-p="speed" value="${c.speed}"></div>
+    <div class="stat"><div class="k">Мастерство</div><div class="v">${sg(PB(c))}</div></div>
+    <div class="stat"><div class="k">Пасс. внимат.</div><div class="v">${passive(c)}</div></div>
+    <button class="stat ${c.heroicInspiration ? "on" : ""}" data-a="insp"><div class="k">Вдохновение</div><div class="v">${c.heroicInspiration ? "★" : "☆"}</div></button>
+  </div>
+  ${conds}
+
+  <div class="tabs">${TABS.map(([k, n]) => `<button class="tab ${S.tab === k ? "on" : ""}" data-a="tab" data-v="${k}">${n}</button>`).join("")}</div>
+  <div id="tabc">${({main: tMain, combat: tCombat, magic: tMagic, gear: tGear, traits: tTraits, bio: tBio}[S.tab] || tMain)(c)}</div>
+  <div style="height:40px"></div>
+  </div>`;
+}
+
+function tMain(c){
+  const abil = AB.map(([k, s]) => `
+    <div class="ab">
+      <div class="n">${s}</div>
+      <div class="mod">${sg(M(c, k))}</div>
+      <div class="sc"><button data-a="abd" data-v="${k}">−</button><input type="number" inputmode="numeric" data-p="abilities.${k}" value="${c.abilities[k]}"><button data-a="abu" data-v="${k}">+</button></div>
+      <button class="save" data-a="save" data-v="${k}"><span class="dot ${c.saves.includes(k) ? "on" : ""}"></span>Спас ${sg(saveB(c, k))}</button>
+    </div>`).join("");
+  const skills = SKILLS.map(([id, n, a]) => { const p = c.skills[id] || 0; return `
+    <button class="rowi ${p ? "prof" : ""}" data-a="skill" data-v="${id}">
+      <span class="dot ${p === 1 ? "on" : p === 2 ? "ex" : ""}"></span>
+      <span class="nm">${n}</span><span class="ab3">${ABN[a][1]}</span>
+      <span class="val">${sg(skillB(c, id))}</span>
+    </button>`; }).join("");
+  return `<div class="sec"><h2>Характеристики</h2><div class="abil">${abil}</div>
+    <div class="hint">Кружок у спасброска включает владение.</div></div>
+    <div class="sec"><h2>Навыки</h2><div class="rows">${skills}</div>
+    <div class="hint">Нажми на навык: нет → владение → компетентность.</div></div>`;
+}
+
+function pips(path, r){
+  const avail = r.max - r.used;
+  return `<div class="pips">${Array.from({length: r.max}, (_, i) => `<button class="pip ${i < avail ? "" : "used"}" data-a="pip" data-v="${path}" data-i="${i}"></button>`).join("")}</div>`;
+}
+function tCombat(c){
+  const atk = c.attacks.map((a, i) => `
+    <div class="item view atk" data-a="editAtk" data-v="${i}">
+      <div class="bonus">${esc(a.bonus || "—")}</div>
+      <div style="flex:1;min-width:0"><div class="t">${esc(a.name || "Без названия")}</div><div class="dmg">${esc(a.damage)}</div>${a.notes ? `<div class="s">${esc(a.notes)}</div>` : ""}</div>
+    </div>`).join("") || `<div class="muted">Атак пока нет</div>`;
+  const res = c.resources.map((r, i) => `
+    <div class="item res">
+      <div class="r view" data-a="editRes" data-v="${i}" style="justify-content:space-between"><div class="t">${esc(r.name)}</div><div class="muted" style="font-size:13px">${r.max - r.used}/${r.max} · ${r.shortRest === "all" ? "кор. отдых: все" : r.shortRest ? "кор. отдых: +" + r.shortRest : "дл. отдых"}</div></div>
+      <div class="r">${r.max <= 12 ? pips("resources." + i, r) : `<div class="counter"><button data-a="resd" data-v="${i}">−</button><span class="c">${r.max - r.used}</span><button data-a="resu" data-v="${i}">+</button></div>`}</div>
+      ${r.notes ? `<div class="hint">${esc(r.notes)}</div>` : ""}
+    </div>`).join("") || `<div class="muted">Здесь заряды умений: Ярость, Ки и т. п.</div>`;
+  const hd = c.hitDice;
+  return `
+  <div class="grid2" style="margin-top:10px">
+    <button class="btn" data-a="restS">☕ Короткий отдых</button>
+    <button class="btn gold" data-a="restL">🌙 Длинный отдых</button>
+  </div>
+  <div class="sec"><h2>Атаки <button class="btn sm" data-a="addAtk">＋</button></h2>${atk}</div>
+  <div class="sec"><h2>Заряды и умения <button class="btn sm" data-a="addRes">＋</button></h2>${res}</div>
+  <div class="sec"><h2>Кости хитов <span class="lvlbadge">${hd.total}${esc(hd.die.replace("d", "к"))}</span></h2>
+    <div class="counter"><button data-a="hdu">−</button><span class="c">${hd.total - hd.used} / ${hd.total}</span><button data-a="hdd">+</button><span class="muted" style="font-size:13px">осталось</span></div>
+    <div class="hint">Потратил кость на коротком отдыхе — нажми «−», бросок сделай сам и добавь хиты кнопкой «Лечение».</div>
+  </div>
+  <div class="sec"><h2>Состояния</h2>
+    <div class="condpick">${CONDS.map(([k, n]) => `<button class="${c.conditions.includes(k) ? "on" : ""}" data-a="cond" data-v="${k}">${n}</button>`).join("")}</div>
+    <div class="r" style="display:flex;align-items:center;justify-content:space-between;margin-top:12px">
+      <span>Истощение</span>
+      <div class="counter"><button data-a="exd">−</button><span class="c">${c.exhaustion}</span><button data-a="exu">+</button></div>
+    </div>
+    ${c.exhaustion ? `<div class="hint">−${c.exhaustion * 2} к к20 броскам, −${c.exhaustion * 5} фт. к скорости. На 6 — смерть.</div>` : ""}
+  </div>`;
+}
+
+function tMagic(c){
+  const sc = c.spellcasting, a = sc.ability;
+  const lv = Object.keys(sc.slots).map(Number).sort((x, y) => x - y);
+  const slots = lv.map(l => `<div class="item"><div class="r" style="justify-content:space-between"><b>${l} круг</b><span class="muted" style="font-size:13px">${sc.slots[l].max - sc.slots[l].used}/${sc.slots[l].max}</span></div><div class="r">${pips("spellcasting.slots." + l, sc.slots[l])}</div></div>`).join("") || `<div class="muted">Ячеек нет</div>`;
+  const groups = {};
+  sc.spells.forEach((s, i) => (groups[s.level] ??= []).push([s, i]));
+  const spells = Object.keys(groups).sort((x, y) => x - y).map(l => `
+    <div class="lbl muted" style="margin:10px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:1px">${l == 0 ? "Заговоры" : l + " круг"}</div>
+    ${groups[l].map(([s, i]) => `<div class="item r" style="display:flex">
+      <button class="dot ${s.prepared ? "on" : ""}" style="width:20px;height:20px" data-a="prep" data-v="${i}"></button>
+      <div class="view" style="flex:1" data-a="editSpell" data-v="${i}"><div class="t">${esc(s.name)}</div>${s.notes ? `<div class="s">${esc(s.notes)}</div>` : ""}</div>
+    </div>`).join("")}`).join("") || `<div class="muted">Заклинаний нет</div>`;
+  return `<div class="sec"><h2>Заклинательство</h2>
+    <div class="field"><label>Базовая характеристика</label><select data-p="spellcasting.ability"><option value="">— нет —</option>${AB.map(([k, , n]) => `<option value="${k}" ${a === k ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+    ${a ? `<div class="strip" style="grid-template-columns:1fr 1fr"><div class="stat"><div class="k">Сл. спасброска</div><div class="v">${8 + PB(c) + M(c, a)}</div></div><div class="stat"><div class="k">Бонус атаки</div><div class="v">${sg(PB(c) + M(c, a))}</div></div></div>` : ""}
+  </div>
+  <div class="sec"><h2>Ячейки <button class="btn sm" data-a="editSlots">Настроить</button></h2>${slots}</div>
+  <div class="sec"><h2>Заклинания <button class="btn sm" data-a="addSpell">＋</button></h2>${spells}<div class="hint">Кружок слева — подготовлено.</div></div>`;
+}
+
+function tGear(c){
+  const coins = [["cp","ММ","#c07a43"],["sp","СМ","#c9c9c9"],["ep","ЭМ","#8fb6c9"],["gp","ЗМ","#e3b54f"],["pp","ПМ","#e6e1f0"]];
+  const inv = c.inventory.map((it, i) => `
+    <div class="item r" style="display:flex">
+      <div class="counter"><button data-a="qd" data-v="${i}">−</button><span class="c" style="min-width:30px">${it.qty}</span><button data-a="qu" data-v="${i}">+</button></div>
+      <div class="view" style="flex:1;min-width:0" data-a="editItem" data-v="${i}"><div class="t">${esc(it.name)}</div>${it.notes ? `<div class="s">${esc(it.notes)}</div>` : ""}</div>
+    </div>`).join("") || `<div class="muted">Пусто</div>`;
+  return `<div class="sec"><h2>Деньги</h2><div class="money">${coins.map(([k, n, col]) => `<div class="field"><label><span class="coin" style="background:${col}"></span>${n}</label><input type="number" inputmode="numeric" data-p="money.${k}" value="${c.money[k]}"></div>`).join("")}</div></div>
+  <div class="sec"><h2>Инвентарь <button class="btn sm" data-a="addItem">＋</button></h2>${inv}</div>
+  <div class="sec"><h2>Владения</h2>
+    ${[["armor","Доспехи"],["weapons","Оружие"],["tools","Инструменты"],["languages","Языки"]].map(([k, n]) => `<div class="field"><label>${n}</label><input data-p="proficiencies.${k}" value="${esc(c.proficiencies[k])}"></div>`).join("")}
+  </div>`;
+}
+
+function tTraits(c){
+  const f = c.features.map((x, i) => `<div class="item view" data-a="editFeat" data-v="${i}"><div class="t">${esc(x.name)} ${x.source ? `<span class="lvlbadge">· ${esc(x.source)}</span>` : ""}</div>${x.text ? `<div class="s">${esc(x.text)}</div>` : ""}</div>`).join("") || `<div class="muted">Умений пока нет</div>`;
+  return `<div class="sec"><h2>Умения и черты <button class="btn sm" data-a="addFeat">＋</button></h2>${f}</div>
+  <div class="sec"><h2>Чувства</h2><input data-p="senses" value="${esc(c.senses)}" placeholder="Тёмное зрение 60 фт."></div>`;
+}
+
+function tBio(c){
+  const F = (p, l, t = "text", extra = "") => `<div class="field"><label>${l}</label><input type="${t}" ${t === "number" ? 'inputmode="numeric"' : ""} data-p="${p}" value="${esc(getP(c, p) ?? "")}" ${extra}></div>`;
+  return `<div class="sec"><h2>Персонаж</h2>
+    ${F("name", "Имя")}
+    <div class="grid2">${F("class", "Класс")}${F("level", "Уровень", "number")}</div>
+    ${F("subclass", "Подкласс")}
+    <div class="grid2">${F("species", "Вид")}${F("background", "Предыстория")}</div>
+    <div class="grid2">${F("alignment", "Мировоззрение")}${F("player", "Игрок")}</div>
+    <div class="grid2">${F("xp", "Опыт", "number")}${F("hp.max", "Макс. хиты", "number")}</div>
+  </div>
+  <div class="sec"><h2>Настройки</h2>
+    <div class="grid3">
+      <div class="field"><label>Кость хитов</label><select data-p="hitDice.die">${["d6","d8","d10","d12"].map(d => `<option value="${d}" ${c.hitDice.die === d ? "selected" : ""}>${d.replace("d", "к")}</option>`).join("")}</select></div>
+      ${F("hitDice.total", "Костей всего", "number")}
+      ${F("initiativeBonus", "Доп. к инициативе", "number")}
+    </div>
+    <div class="field"><label>Бонус мастерства (пусто — по уровню: ${sg(pbOf(c.level))})</label><input type="number" inputmode="numeric" data-p="proficiencyBonus" data-nullable="1" value="${c.proficiencyBonus ?? ""}"></div>
+    ${F("acNote", "Откуда КД")}
+  </div>
+  <div class="sec"><h2>Заметки</h2><textarea data-p="notes" rows="10">${esc(c.notes)}</textarea></div>
+  <div class="sec"><h2>Внешность</h2><textarea data-p="appearance" rows="3">${esc(c.appearance)}</textarea></div>
+  <div class="sec"><h2>История</h2><textarea data-p="backstory" rows="5">${esc(c.backstory)}</textarea></div>`;
+}
+
+/* ====== модальные окна ====== */
+const modal = $("#modal");
+let modalCtx = null;
+function openModal(html, ctx = null){ modalCtx = ctx; modal.innerHTML = `<div class="bg" data-a="close"></div><div class="sheet"><div class="inner"><div class="grab"></div>${html}</div></div>`; modal.classList.add("open"); }
+function closeModal(){ modal.classList.remove("open"); modal.innerHTML = ""; modalCtx = null; }
+
+function editListModal(kind, i){
+  const c = cur(); const isNew = i == null;
+  const defs = {
+    attacks: {title: "Атака", list: "attacks", blank: {name: "", bonus: "+0", damage: "", notes: ""},
+      fields: [["name","Название"],["bonus","Бонус атаки"],["damage","Урон"],["notes","Свойства, заметки","area"]]},
+    resources: {title: "Заряды", list: "resources", blank: {name: "", max: 1, used: 0, shortRest: 0, notes: ""},
+      fields: [["name","Название"],["max","Максимум","number"],["shortRest","Короткий отдых","rest"],["notes","Описание","area"]]},
+    spells: {title: "Заклинание", list: "spellcasting.spells", blank: {name: "", level: 0, prepared: true, notes: ""},
+      fields: [["name","Название"],["level","Круг (0 — заговор)","number"],["notes","Описание","area"]]},
+    inventory: {title: "Предмет", list: "inventory", blank: {name: "", qty: 1, notes: ""},
+      fields: [["name","Название"],["qty","Количество","number"],["notes","Заметки","area"]]},
+    features: {title: "Умение", list: "features", blank: {name: "", source: "", text: ""},
+      fields: [["name","Название"],["source","Источник (класс, вид, черта)"],["text","Описание","area"]]}
+  }[kind];
+  const o = isNew ? clone(defs.blank) : clone(getP(c, defs.list)[i]);
+  const body = defs.fields.map(([k, l, t]) => {
+    if (t === "area") return `<div class="field"><label>${l}</label><textarea id="f_${k}" rows="4">${esc(o[k])}</textarea></div>`;
+    if (t === "rest") return `<div class="field"><label>${l}</label><select id="f_${k}">${[["0","Ничего (только длинный)"],["1","+1 заряд"],["2","+2 заряда"],["all","Все заряды"]].map(([v, n]) => `<option value="${v}" ${String(o[k]) === v ? "selected" : ""}>${n}</option>`).join("")}</select></div>`;
+    return `<div class="field"><label>${l}</label><input id="f_${k}" type="${t || "text"}" ${t === "number" ? 'inputmode="numeric"' : ""} value="${esc(o[k])}"></div>`;
+  }).join("");
+  openModal(`<h2>${isNew ? "Новое: " : ""}${defs.title}</h2>${body}
+    <div class="grid2" style="margin-top:6px">${isNew ? `<button class="btn" data-a="close">Отмена</button>` : `<button class="btn red" data-a="mDel">Удалить</button>`}<button class="btn gold" data-a="mSave">Сохранить</button></div>`,
+    {save(){
+      defs.fields.forEach(([k, , t]) => { const v = $("#f_" + k).value; o[k] = t === "number" ? int(v, 0) : t === "rest" ? (v === "all" ? "all" : int(v)) : v; });
+      if (kind === "resources") o.used = Math.min(o.used, o.max);
+      commit(c => { const L = getP(c, defs.list); isNew ? L.push(o) : (L[i] = o); }); closeModal();
+    }, del(){ confirmBox("Удалить «" + (o.name || defs.title) + "»?", () => commit(c => getP(c, defs.list).splice(i, 1))); }});
+  if (isNew) setTimeout(() => $("#f_name")?.focus(), 250);
+}
+function confirmBox(text, yes){
+  openModal(`<h2>${esc(text)}</h2><div class="grid2" style="margin-top:14px"><button class="btn" data-a="close">Отмена</button><button class="btn red" data-a="mYes">Да</button></div>`, {yes(){ closeModal(); yes(); }});
+}
+function hpModal(){
+  const c = cur();
+  openModal(`<h2>Хиты</h2>
+    <div class="grid3">
+      <div class="field"><label>Текущие</label><input id="h_c" type="number" inputmode="numeric" value="${c.hp.current}"></div>
+      <div class="field"><label>Максимум</label><input id="h_m" type="number" inputmode="numeric" value="${c.hp.max}"></div>
+      <div class="field"><label>Временные</label><input id="h_t" type="number" inputmode="numeric" value="${c.hp.temp}"></div>
+    </div>
+    <div class="grid2" style="margin-top:6px"><button class="btn" data-a="close">Отмена</button><button class="btn gold" data-a="mSave">Сохранить</button></div>`,
+    {save(){ commit(c => { c.hp.max = Math.max(1, int($("#h_m").value, 1)); c.hp.current = Math.max(0, Math.min(c.hp.max, int($("#h_c").value, 0))); c.hp.temp = Math.max(0, int($("#h_t").value, 0)); }); closeModal(); }});
+}
+function slotsModal(){
+  const c = cur(); const s = c.spellcasting.slots;
+  openModal(`<h2>Ячейки заклинаний</h2><div class="hint" style="margin:-6px 0 10px">Сколько ячеек каждого круга (0 — нет)</div>
+    <div class="grid3">${[1,2,3,4,5,6,7,8,9].map(l => `<div class="field"><label>${l} круг</label><input id="s_${l}" type="number" inputmode="numeric" value="${s[l]?.max || 0}"></div>`).join("")}</div>
+    <div class="grid2" style="margin-top:6px"><button class="btn" data-a="close">Отмена</button><button class="btn gold" data-a="mSave">Сохранить</button></div>`,
+    {save(){ commit(c => { const n = {}; for (let l = 1; l <= 9; l++) { const mx = Math.max(0, int($("#s_" + l).value)); if (mx) n[l] = {max: mx, used: Math.min(mx, s[l]?.used || 0)}; } c.spellcasting.slots = n; }); closeModal(); }});
+}
+function importModal(){
+  openModal(`<h2>Импорт персонажа</h2>
+    <div class="field"><label>Вставь JSON</label><textarea id="imp" rows="9" placeholder='{"name": "Борг", "class": "Варвар", ...}' style="font-family:monospace;font-size:13px"></textarea></div>
+    <div class="grid2"><button class="btn" data-a="paste">📋 Вставить</button><label class="btn" style="display:block">📁 Файл<input id="impf" type="file" accept="*/*" style="display:none"></label></div>
+    <button class="btn gold" style="width:100%;margin-top:10px" data-a="mSave">Импортировать</button>
+    <button class="btn sm" style="width:100%;margin-top:10px" data-a="showFormat">Как должен выглядеть JSON</button>`,
+    {save(){ doImport($("#imp").value); }});
+  $("#impf").addEventListener("change", e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { $("#imp").value = r.result; doImport(r.result); }; r.readAsText(f); });
+}
+function doImport(text){
+  let d;
+  try { d = JSON.parse(String(text).trim().replace(/^```(json)?|```$/g, "")); } catch (e) { return toast("Ошибка JSON: " + e.message.slice(0, 60)); }
+  const arr = Array.isArray(d) ? d : Array.isArray(d.characters) ? d.characters : [d];
+  try {
+    const added = arr.map(normalize);
+    S.chars.push(...added); save(); closeModal();
+    if (added.length === 1) { S.active = added[0].id; S.tab = "main"; }
+    render(); window.scrollTo(0, 0);
+    toast(added.length === 1 ? "Импортирован: " + added[0].name : "Импортировано: " + added.length);
+  } catch (e) { toast("Не получилось: " + e.message); }
+}
+function exportModal(data, name){
+  const text = JSON.stringify(data, null, 2);
+  openModal(`<h2>Экспорт JSON</h2><pre class="code">${esc(text)}</pre>
+    <div class="grid3" style="margin-top:10px"><button class="btn" data-a="copy">📋 Копия</button><button class="btn" data-a="send">↗ Отправить</button><button class="btn gold" data-a="share">💾 Файл</button></div>`,
+    {text, name});
+}
+function formatModal(){
+  const text = JSON.stringify(exportable(normalize(EXAMPLE)), null, 2);
+  openModal(`<h2>Формат JSON</h2>
+    <div class="hint" style="margin:-6px 0 10px">Обязательно только имя, остальное можно не указывать. Навыки: 1 — владение, 2 — компетентность. Пример — Борг:</div>
+    <pre class="code">${esc(text)}</pre>
+    <button class="btn" style="width:100%;margin-top:10px" data-a="copyFmt">📋 Копировать пример</button>`, {text});
+}
+function menuModal(){
+  openModal(`<div class="menu">
+    <button data-a="mExport">⤴ Экспорт в JSON</button>
+    <button data-a="mDup">⎘ Дублировать</button>
+    <button data-a="mRest">☾ Отдых</button>
+    <button class="danger" data-a="mDelChar">🗑 Удалить персонажа</button>
+  </div>`);
+}
+
+/* ====== буфер / шаринг ====== */
+function copyText(t){
+  if (window.AndroidBridge?.copy) { AndroidBridge.copy(t); return toast("Скопировано"); }
+  (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => toast("Скопировано"), () => {
+    const ta = document.createElement("textarea"); ta.value = t; document.body.append(ta); ta.select(); document.execCommand("copy"); ta.remove(); toast("Скопировано");
+  });
+}
+function shareText(t, name){
+  const fn = (name || "character").replace(/[^\wа-яё\- ]/gi, "_") + ".json";
+  if (window.AndroidBridge?.saveFile) return AndroidBridge.saveFile(t, fn);
+  const b = new Blob([t], {type: "application/json"}); const a = document.createElement("a");
+  a.href = URL.createObjectURL(b); a.download = fn; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function pasteInto(){
+  let t = "";
+  try { if (window.AndroidBridge?.paste) t = AndroidBridge.paste(); else t = await navigator.clipboard.readText(); } catch (e) {}
+  if (t) $("#imp").value = t; else toast("Буфер пуст — вставь вручную долгим нажатием");
+}
+
+let tt;
+function toast(t){ const e = $("#toast"); e.textContent = t; e.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => e.classList.remove("show"), 2000); }
+
+/* ====== действия ====== */
+function act(a, v, el){
+  const c = cur();
+  switch (a) {
+    case "open": S.active = v; render(); window.scrollTo(0, 0); break;
+    case "back": S.active = null; render(); window.scrollTo(0, 0); break;
+    case "new": { const n = blank(); S.chars.push(n); S.active = n.id; S.tab = "bio"; save(); render(); window.scrollTo(0, 0); break; }
+    case "example": doImport(JSON.stringify(EXAMPLE)); break;
+    case "import": importModal(); break;
+    case "exportAll": exportModal({format: "dnd-sheet", version: 1, characters: S.chars.map(exportable)}, "characters"); break;
+    case "tab": S.tab = v; save(); render(); break;
+    case "undo": undo(); break;
+    case "menu": menuModal(); break;
+    case "dmg": damage(int(v)); break;
+    case "heal": heal(int(v)); break;
+    case "dmgN": { const n = hpInput(); if (!n) return toast("Введи число"); damage(n); break; }
+    case "healN": { const n = hpInput(); if (!n) return toast("Введи число"); heal(n); break; }
+    case "tempN": { const n = hpInput(); setTemp(n); break; }
+    case "editHp": hpModal(); break;
+    case "insp": commit(c => c.heroicInspiration = !c.heroicInspiration); break;
+    case "ds": { const [k, i] = v.split(":"); commit(c => { c.deathSaves[k] = c.deathSaves[k] > +i ? +i : +i + 1; }); break; }
+    case "abu": commit(c => c.abilities[v] = Math.min(30, c.abilities[v] + 1)); break;
+    case "abd": commit(c => c.abilities[v] = Math.max(1, c.abilities[v] - 1)); break;
+    case "save": commit(c => { const i = c.saves.indexOf(v); i < 0 ? c.saves.push(v) : c.saves.splice(i, 1); }); break;
+    case "skill": commit(c => { c.skills[v] = ((c.skills[v] || 0) + 1) % 3; if (!c.skills[v]) delete c.skills[v]; }); break;
+    case "pip": { const r = getP(c, v); const i = +el.dataset.i; commit(() => { const avail = r.max - r.used; r.used = i < avail ? r.used + 1 : r.used - 1; r.used = Math.max(0, Math.min(r.max, r.used)); }); break; }
+    case "resd": commit(c => { const r = c.resources[v]; r.used = Math.min(r.max, r.used + 1); }); break;
+    case "resu": commit(c => { const r = c.resources[v]; r.used = Math.max(0, r.used - 1); }); break;
+    case "hdu": commit(c => c.hitDice.used = Math.min(c.hitDice.total, c.hitDice.used + 1)); break;
+    case "hdd": commit(c => c.hitDice.used = Math.max(0, c.hitDice.used - 1)); break;
+    case "cond": commit(c => { const i = c.conditions.indexOf(v); i < 0 ? c.conditions.push(v) : c.conditions.splice(i, 1); }); break;
+    case "exu": commit(c => c.exhaustion = Math.min(6, c.exhaustion + 1)); break;
+    case "exd": commit(c => c.exhaustion = Math.max(0, c.exhaustion - 1)); break;
+    case "prep": commit(c => { const s = c.spellcasting.spells[v]; s.prepared = !s.prepared; }); break;
+    case "qu": commit(c => c.inventory[v].qty++); break;
+    case "qd": commit(c => c.inventory[v].qty = Math.max(0, c.inventory[v].qty - 1)); break;
+    case "restS": case "mRest": restModal(); break;
+    case "restL": confirmBox("Длинный отдых? Хиты, ячейки и заряды восстановятся.", longRest); break;
+    case "addAtk": editListModal("attacks"); break;
+    case "editAtk": editListModal("attacks", +v); break;
+    case "addRes": editListModal("resources"); break;
+    case "editRes": editListModal("resources", +v); break;
+    case "addSpell": editListModal("spells"); break;
+    case "editSpell": editListModal("spells", +v); break;
+    case "addItem": editListModal("inventory"); break;
+    case "editItem": editListModal("inventory", +v); break;
+    case "addFeat": editListModal("features"); break;
+    case "editFeat": editListModal("features", +v); break;
+    case "editSlots": slotsModal(); break;
+    /* модалки */
+    case "close": closeModal(); break;
+    case "mSave": modalCtx?.save(); break;
+    case "mDel": modalCtx?.del(); break;
+    case "mYes": modalCtx?.yes(); break;
+    case "paste": pasteInto(); break;
+    case "showFormat": formatModal(); break;
+    case "copy": copyText(modalCtx.text); break;
+    case "copyFmt": copyText(modalCtx.text); break;
+    case "share": shareText(modalCtx.text, modalCtx.name); break;
+    case "send": if (window.AndroidBridge?.shareText) AndroidBridge.shareText(modalCtx.text); else if (navigator.share) navigator.share({text: modalCtx.text}).catch(() => {}); else copyText(modalCtx.text); break;
+    case "mExport": exportModal(exportable(c), c.name); break;
+    case "mDup": { const d = clone(c); d.id = uid(); d.name += " (копия)"; S.chars.push(d); S.active = d.id; save(); closeModal(); render(); toast("Создана копия"); break; }
+    case "mDelChar": confirmBox("Удалить «" + c.name + "» навсегда?", () => { S.chars = S.chars.filter(x => x.id !== c.id); S.active = null; save(); render(); toast("Удалён"); }); break;
+    case "restShort": shortRest(); break;
+    case "restLong": longRest(); break;
+  }
+}
+function restModal(){
+  openModal(`<h2>Отдых</h2>
+    <div class="item"><div class="t" style="font-weight:700">☕ Короткий отдых</div><div class="s muted" style="font-size:13px;margin:4px 0 10px">Восстанавливает заряды с пометкой «короткий отдых». Кости хитов трать на вкладке «Бой».</div><button class="btn" style="width:100%" data-a="restShort">Отдохнуть 1 час</button></div>
+    <div class="item"><div class="t" style="font-weight:700">🌙 Длинный отдых</div><div class="s muted" style="font-size:13px;margin:4px 0 10px">Все хиты и кости хитов, все ячейки и заряды, −1 истощение, временные хиты сбрасываются.</div><button class="btn gold" style="width:100%" data-a="restLong">Отдохнуть 8 часов</button></div>`);
+}
+
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-a]"); if (!el) return;
+  if (el.tagName === "LABEL") return;
+  e.preventDefault(); act(el.dataset.a, el.dataset.v, el);
+});
+document.addEventListener("change", e => {
+  const el = e.target; const p = el.dataset?.p; if (!p) return;
+  let v = el.value;
+  if (el.type === "number") v = el.dataset.nullable && v === "" ? null : int(v, 0);
+  commit(c => {
+    setP(c, p, v);
+    if (p.startsWith("abilities.")) setP(c, p, Math.max(1, Math.min(30, v)));
+    if (p === "level") c.level = Math.max(1, Math.min(20, v));
+    if (p === "hp.max") c.hp.current = Math.min(c.hp.current, c.hp.max);
+    if (p === "hitDice.total") c.hitDice.used = Math.min(c.hitDice.used, c.hitDice.total);
+  }, {silent: el.tagName === "TEXTAREA" || (el.type === "text" && !["name","class","subclass","species","level"].includes(p))});
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Enter" && e.target.id === "hpn") { e.preventDefault(); e.target.blur(); }
+  if (e.key === "Enter" && e.target.matches("input[data-p]")) e.target.blur();
+});
+/* кнопка «назад» на Android */
+window.handleBack = function(){
+  if (modal.classList.contains("open")) { closeModal(); return true; }
+  if (S.active) { S.active = null; render(); window.scrollTo(0, 0); return true; }
+  return false;
+};
+render();
+</script>
+</body>
+</html>

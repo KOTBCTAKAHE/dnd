@@ -1,0 +1,43 @@
+plugins {
+    id 'com.android.application'
+}
+
+def runNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1") as Integer
+
+android {
+    namespace 'com.kotbctakahe.dndsheet'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.kotbctakahe.dndsheet'
+        minSdk 26
+        targetSdk 34
+        versionCode runNumber
+        versionName "1.0.${runNumber}"
+    }
+
+    // Постоянный ключ подписи: обновления ставятся поверх, персонажи не теряются.
+    signingConfigs {
+        sheet {
+            storeFile file('sheet.keystore')
+            storePassword 'dndsheet'
+            keyAlias 'sheet'
+            keyPassword 'dndsheet'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.sheet
+        }
+        debug {
+            signingConfig signingConfigs.sheet
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
