@@ -104,10 +104,11 @@ fun FightTab(vm: AppVM, c: Character) {
     TabList {
         if (edit) item("addrow") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Btn("✦ Умение", small = true) { ui.open(Sh.Ability(null)) }
                 Btn("＋ Атака", small = true) { ui.open(Sh.Form("attack", null)) }
                 Btn("＋ Действие", small = true) { ui.open(Sh.Act(null)) }
                 Btn("＋ Заряды", small = true) { ui.open(Sh.Form("res", null)) }
-                Btn("✦ Из умений", small = true) { vm.autoAddActions() }
+                Btn("↻ Из умений", small = true) { vm.autoAddActions() }
             }
         }
         item("combat") {
@@ -119,6 +120,8 @@ fun FightTab(vm: AppVM, c: Character) {
                             Rolling(c.round, TextStyle(fontFamily = Serif, fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, color = pal.text), fmt = { "Раунд $it" })
                         } else Text("Вне боя", fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = pal.muted)
                     }
+                    Sq("🎲", size = 42.dp, fontSize = 18.sp) { ui.open(Sh.Dice) }
+                    Spacer(Modifier.width(8.dp))
                     if (c.round > 0) Btn("▶ Следующий ход", gold = true) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); vm.nextTurn() }
                     else Btn("⚔ Начать бой", gold = true) { vm.startCombat() }
                 }
@@ -199,7 +202,7 @@ fun FightTab(vm: AppVM, c: Character) {
         }
         if (freeRes.isNotEmpty()) item("res") {
             Panel(Modifier.fillMaxWidth().animateContentSize()) {
-                SecHead("Заряды")
+                SecHead("⚡ Заряды")
                 freeRes.forEach { (i, r) ->
                     Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(enabled = edit) { ui.open(Sh.Form("res", i)) }, verticalAlignment = Alignment.CenterVertically) {
@@ -215,7 +218,7 @@ fun FightTab(vm: AppVM, c: Character) {
         }
         item("cond") {
             Panel(Modifier.fillMaxWidth().animateContentSize()) {
-                SecHead("Состояния")
+                SecHead("☠ Состояния")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     CONDS.forEach { cd ->
                         Tag(cd.name, cd.id in c.conditions, onLong = { ui.open(Sh.Info(cd.name, cd.desc)) }) {
@@ -242,7 +245,7 @@ fun FightTab(vm: AppVM, c: Character) {
             Panel(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Title("Кости хитов", size = 17.sp)
+                        Title("❤ Кости хитов", size = 17.sp)
                         Text("${c.hitDice.total}${dieRu(c.hitDice.die)} · осталось", color = pal.muted, fontSize = 12.5.sp)
                     }
                     Stepper(c.hitDice.total - c.hitDice.used, fmt = { "$it/${c.hitDice.total}" }, minW = 48.dp,
@@ -270,7 +273,7 @@ private fun ActionCard(vm: AppVM, c: Character, i: Int, a: Action, edit: Boolean
     val col = typeColor(pal, a.type)
     Row(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(pal.panel2).border(1.dp, pal.line, RoundedCornerShape(14.dp))) {
         Box(Modifier.width(5.dp).fillMaxHeight().background(col))
-        Column(Modifier.weight(1f).clickable { if (edit) ui.open(Sh.Act(i)) else open = !open }.padding(12.dp).animateContentSize()) {
+        Column(Modifier.weight(1f).clickable { if (edit) { if (c.features.any { norm(it.name) == norm(a.name) }) ui.open(Sh.Ability(a.name)) else ui.open(Sh.Act(i)) } else open = !open }.padding(12.dp).animateContentSize()) {
             Text(a.name + if (edit) "  ✎" else "", fontWeight = FontWeight.Bold, color = pal.text, fontSize = 15.sp)
             if (a.text.isNotBlank()) Text(a.text, fontSize = 13.sp, color = pal.muted, maxLines = if (open) 50 else 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
             if (r != null && r.max <= 12) {
@@ -301,6 +304,7 @@ private fun ActionCard(vm: AppVM, c: Character, i: Int, a: Action, edit: Boolean
 @Composable
 fun HeroTab(vm: AppVM, c: Character) {
     val pal = LocalPal.current
+    val ui = LocalUi.current
     val edit = vm.editMode
     val numStyle = TextStyle(fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 21.sp, color = pal.text)
     TabList {
@@ -325,10 +329,25 @@ fun HeroTab(vm: AppVM, c: Character) {
                 if (c.acNote.isNotBlank()) Hint("КД: ${c.acNote}")
             }
         }
+        item("lvl") {
+            Row(
+                Modifier.fillMaxWidth().press { ui.open(Sh.LevelUp) }.clip(RoundedCornerShape(16.dp))
+                    .background(Brush.linearGradient(listOf(pal.onBg, pal.panel))).border(1.dp, pal.gold, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("⬆", fontSize = 22.sp, color = pal.gold2)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Повысить уровень", fontWeight = FontWeight.Bold, color = pal.gold2)
+                    Text(if (c.level < 20) "${c.level} → ${c.level + 1} · хиты, заряды, ячейки посчитаю сам" else "Максимальный уровень", fontSize = 12.sp, color = pal.muted)
+                }
+                Text("›", fontSize = 22.sp, color = pal.gold2)
+            }
+        }
         item("insp") { InspirationCard(vm, c) }
         item("abil") {
             Panel(Modifier.fillMaxWidth()) {
-                SecHead("Характеристики")
+                SecHead("💪 Характеристики")
                 ABIL.chunked(3).forEach { row ->
                     Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { ab -> AbilityCard(vm, c, ab, edit, Modifier.weight(1f)) }
@@ -339,7 +358,7 @@ fun HeroTab(vm: AppVM, c: Character) {
         }
         item("skills") {
             Panel(Modifier.fillMaxWidth()) {
-                SecHead("Навыки")
+                SecHead("🎯 Навыки")
                 SKILLS.forEach { s ->
                     val p = c.skills[s.id] ?: 0
                     val nameCol by animateColorAsState(if (p > 0) pal.gold2 else pal.text, label = "skc")
@@ -458,7 +477,7 @@ fun MagicTab(vm: AppVM, c: Character) {
         val lv = sc.slots.keys.mapNotNull { it.toIntOrNull() }.sorted()
         if (edit || lv.isNotEmpty()) item("slots") {
             Panel(Modifier.fillMaxWidth().animateContentSize()) {
-                SecHead("Ячейки") { if (edit) Btn("Настроить", small = true) { ui.open(Sh.Slots) } }
+                SecHead("🔮 Ячейки") { if (edit) Btn("Настроить", small = true) { ui.open(Sh.Slots) } }
                 if (lv.isEmpty()) Text("Ячеек нет", color = pal.muted)
                 lv.forEach { l ->
                     val s = sc.slots["$l"] ?: return@forEach
@@ -477,7 +496,7 @@ fun MagicTab(vm: AppVM, c: Character) {
         }
         item("spells") {
             Panel(Modifier.fillMaxWidth().animateContentSize()) {
-                SecHead("Заклинания") { AddBtn(edit) { ui.open(Sh.Form("spell", null)) } }
+                SecHead("📖 Заклинания") { AddBtn(edit) { ui.open(Sh.Form("spell", null)) } }
                 if (sc.spells.isEmpty()) Text(if (edit) "Заклинаний нет — добавь «＋»" else "Заклинаний нет", color = pal.muted)
                 sc.spells.withIndex().groupBy { it.value.level }.toSortedMap().forEach { (l, list) ->
                     Caps(if (l == 0) "Заговоры" else "$l круг", Modifier.padding(top = 6.dp, bottom = 6.dp))
@@ -543,7 +562,7 @@ fun MoreTab(vm: AppVM, c: Character) {
         }
         item("money") {
             Panel(Modifier.fillMaxWidth()) {
-                SecHead("Деньги") { Text("изменить ›", Modifier.clip(RoundedCornerShape(8.dp)).clickable { ui.open(Sh.MoneyEdit) }.padding(4.dp), color = pal.muted, fontSize = 13.sp) }
+                SecHead("💰 Деньги") { Text("изменить ›", Modifier.clip(RoundedCornerShape(8.dp)).clickable { ui.open(Sh.MoneyEdit) }.padding(4.dp), color = pal.muted, fontSize = 13.sp) }
                 val coins = listOf(Triple("ММ", Color(0xFFC07A43), c.money.cp), Triple("СМ", Color(0xFFBDBDBD), c.money.sp), Triple("ЭМ", Color(0xFF8FB6C9), c.money.ep), Triple("ЗМ", Color(0xFFE3B54F), c.money.gp), Triple("ПМ", Color(0xFFD8D2E6), c.money.pp))
                 Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable { ui.open(Sh.MoneyEdit) }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     coins.forEach { (n, col, v) ->
@@ -557,7 +576,7 @@ fun MoreTab(vm: AppVM, c: Character) {
         }
         item("inv") {
             Panel(Modifier.fillMaxWidth().animateContentSize()) {
-                SecHead("Инвентарь") { Btn("＋", small = true) { ui.open(Sh.Form("item", null)) } }
+                SecHead("🎒 Инвентарь") { Btn("＋", small = true) { ui.open(Sh.Form("item", null)) } }
                 if (c.inventory.isEmpty()) Text("Пусто", color = pal.muted)
                 c.inventory.forEachIndexed { i, item ->
                     Box12(Modifier.padding(bottom = 6.dp)) {
@@ -577,11 +596,11 @@ fun MoreTab(vm: AppVM, c: Character) {
         }
         item("feat") {
             Panel(Modifier.fillMaxWidth().animateContentSize()) {
-                SecHead("Умения и черты") { AddBtn(edit) { ui.open(Sh.Form("feat", null)) } }
+                SecHead("✦ Умения и черты") { Btn("＋ Умение", small = true) { ui.open(Sh.Ability(null)) } }
                 if (c.features.isEmpty()) Text("Умений пока нет", color = pal.muted)
                 c.features.forEachIndexed { i, f ->
                     Box12(Modifier.padding(bottom = 6.dp)) {
-                        Column(Modifier.fillMaxWidth().clickable { if (edit) ui.open(Sh.Form("feat", i)) else ui.open(Sh.Info(f.name, f.text.ifBlank { "Без описания" })) }.padding(10.dp)) {
+                        Column(Modifier.fillMaxWidth().clickable { if (edit) ui.open(Sh.Ability(f.name)) else ui.open(Sh.Info(f.name, f.text.ifBlank { "Без описания" })) }.padding(10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(f.name + if (edit) "  ✎" else "", Modifier.weight(1f, fill = false), fontWeight = FontWeight.Bold, color = pal.text)
                                 if (f.source.isNotBlank()) { Spacer(Modifier.width(8.dp)); Chip(f.source, small = true, fg = pal.muted) }
@@ -594,7 +613,7 @@ fun MoreTab(vm: AppVM, c: Character) {
         }
         item("prof") {
             Panel(Modifier.fillMaxWidth().animateContentSize()) {
-                SecHead("Владения и чувства")
+                SecHead("🛠 Владения и чувства")
                 val rows = listOf("Доспехи" to c.proficiencies.armor, "Оружие" to c.proficiencies.weapons, "Инструменты" to c.proficiencies.tools, "Языки" to c.proficiencies.languages, "Чувства" to c.senses)
                 if (!edit) {
                     rows.filter { it.second.isNotBlank() }.forEach { (k, v) ->
@@ -612,7 +631,7 @@ fun MoreTab(vm: AppVM, c: Character) {
         }
         item("notes") {
             Panel(Modifier.fillMaxWidth().animateContentSize()) {
-                SecHead("Заметки") { Text("✎", Modifier.clip(CircleShape).clickable { ui.open(Sh.Notes) }.padding(6.dp), color = pal.muted) }
+                SecHead("📝 Заметки") { Text("✎", Modifier.clip(CircleShape).clickable { ui.open(Sh.Notes) }.padding(6.dp), color = pal.muted) }
                 Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { ui.open(Sh.Notes) }) {
                     Text(c.notes.ifBlank { "Нажми, чтобы записать что-нибудь" }, color = if (c.notes.isBlank()) pal.muted else pal.text, fontSize = 14.sp)
                 }

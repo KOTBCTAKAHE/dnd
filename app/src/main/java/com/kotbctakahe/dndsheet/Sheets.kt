@@ -69,6 +69,19 @@ fun SheetContent(vm: AppVM, sheet: Sh) {
         Sh.Rest -> RestSheet(vm)
         is Sh.Info -> InfoSheet(vm, sheet)
         Sh.HpPad -> if (c != null) HpPad(vm, c)
+        is Sh.HpPadFor -> vm.chars.firstOrNull { it.id == sheet.id }?.let { HpPad(vm, it) }
+        is Sh.Ability -> if (c != null) AbilitySheet(vm, c, sheet.name, sheet.tpl)
+        Sh.Templates -> if (c != null) TemplatesSheet(c)
+        Sh.LevelUp -> if (c != null) LevelUpSheet(vm, c)
+        Sh.Dice -> DiceSheet(vm)
+        Sh.GmAdd -> FormSheet(
+            "Добавить монстров",
+            listOf(F("name", "Название"), F("count", "Сколько", K.NUM, listOf("1" to "1", "2" to "2", "3" to "3", "4" to "4", "6" to "6")),
+                F("hp", "Хиты каждого", K.NUM), F("ac", "КД", K.NUM), F("init", "Бонус к инициативе (бросок сам)", K.NUM)),
+            mapOf("name" to "Гоблин", "count" to "1", "hp" to "7", "ac" to "15", "init" to "2"),
+            isNew = true, saveLabel = "Добавить", onCancel = ui.close, onDelete = null
+        ) { v -> vm.gmAddMonsters(v["name"].orEmpty().trim().ifBlank { "Монстр" }, v["count"]?.toIntOrNull() ?: 1, maxOf(1, v["hp"]?.toIntOrNull() ?: 1), v["ac"]?.toIntOrNull() ?: 10, v["init"]?.toIntOrNull() ?: 0); ui.close() }
+        is Sh.GmEdit -> GmEditSheet(vm, sheet.id)
         Sh.Std -> StdSheet(vm)
         Sh.MoneyEdit -> if (c != null) FormSheet(
             "Деньги",
@@ -342,7 +355,7 @@ private fun HpPad(vm: AppVM, c: Character) {
     var src by remember { mutableStateOf("") }
     val n = num.toIntOrNull() ?: 0
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Title("Хиты", Modifier.weight(1f), size = 22.sp)
+        Title(if (vm.activeId == c.id) "Хиты" else c.name, Modifier.weight(1f), size = 22.sp)
         Text("${c.hp.current} / ${c.hp.max}" + if (c.hp.temp > 0) "  🛡${c.hp.temp}" else "", color = pal.muted, fontWeight = FontWeight.SemiBold)
     }
     Spacer(Modifier.height(10.dp))
@@ -371,12 +384,12 @@ private fun HpPad(vm: AppVM, c: Character) {
     Field("", src, placeholder = "от кого или чего (необязательно)") { src = it }
     Spacer(Modifier.height(10.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Btn("Урон", Modifier.weight(1f), bg = pal.redBg, fg = pal.redTx, border = pal.red, enabled = n > 0) { vm.damage(n, src.trim()); ui.close() }
-        Btn("Лечение", Modifier.weight(1f), bg = pal.greenBg, fg = pal.greenTx, border = pal.green, enabled = n > 0) { vm.heal(n, src.trim()); ui.close() }
-        Btn("Врем. хиты", Modifier.weight(1f), bg = pal.blueBg, fg = pal.blueTx, border = pal.blue) { vm.setTemp(n, src.trim()); ui.close() }
+        Btn("Урон", Modifier.weight(1f), bg = pal.redBg, fg = pal.redTx, border = pal.red, enabled = n > 0) { vm.damage(n, src.trim(), c.id); ui.close() }
+        Btn("Лечение", Modifier.weight(1f), bg = pal.greenBg, fg = pal.greenTx, border = pal.green, enabled = n > 0) { vm.heal(n, src.trim(), c.id); ui.close() }
+        Btn("Врем. хиты", Modifier.weight(1f), bg = pal.blueBg, fg = pal.blueTx, border = pal.blue) { vm.setTemp(n, src.trim(), c.id); ui.close() }
     }
     Spacer(Modifier.height(12.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (vm.activeId == c.id) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Btn("Журнал", Modifier.weight(1f), small = true) { ui.open(Sh.Log) }
         Btn("Задать вручную", Modifier.weight(1f), small = true) { ui.open(Sh.HpEdit) }
     }

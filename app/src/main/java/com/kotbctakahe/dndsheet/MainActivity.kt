@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (vm.needsMigration && !vm.migrationStarted) startMigration()
+        if (savedInstanceState == null) Updater.check(this, manual = false) { vm.msg(it) }
 
         setContent {
             val pal = THEMES[vm.theme]?.second ?: DarkPal

@@ -28,6 +28,10 @@ class AppVM(app: Application) : AndroidViewModel(app) {
     var tabId by mutableStateOf("fight")
     var editMode by mutableStateOf(false)
     /** Вспышка карточки хитов: dmg / heal / temp и счётчик, чтобы анимация срабатывала каждый раз. */
+    var gm by mutableStateOf(GmState()); private set
+    var gmOpen by mutableStateOf(false)
+    var rolls by mutableStateOf(listOf<Roll>())
+    private var lastEdited: String? = null
     var flashKind by mutableStateOf(""); private set
     var flashTick by mutableStateOf(0L); private set
     val needsMigration: Boolean = !file.exists()
@@ -40,14 +44,14 @@ class AppVM(app: Application) : AndroidViewModel(app) {
     init {
         if (!needsMigration) runCatching {
             val s = JSON.decodeFromString(Saved.serializer(), file.readText())
-            chars = s.chars; theme = if (s.theme in THEMES) s.theme else "dark"; tabId = s.tabId
+            chars = s.chars; theme = if (s.theme in THEMES) s.theme else "dark"; tabId = s.tabId; gm = s.gm
         }
     }
 
     val active: Character? get() = chars.firstOrNull { it.id == activeId }
 
     /* ---------- сохранение ---------- */
-    private fun snapshot() = Saved(chars, theme, tabId)
+    private fun snapshot() = Saved(chars, theme, tabId, gm)
     private fun writeNow(s: Saved) {
         runCatching {
             val tmp = File(file.path + ".tmp")
@@ -65,16 +69,17 @@ class AppVM(app: Application) : AndroidViewModel(app) {
     fun msg(text: String, undo: Boolean = false, long: Boolean = false) { messages.trySend(Msg(text, undo, long)) }
 
     /* ---------- правка с отменой ---------- */
-    fun edit(undo: Boolean = true, f: (Character) -> Character) {
-        val c = active ?: return
+    fun edit(undo: Boolean = true, f: (Character) -> Character) { activeId?.let { editId(it, undo, f) } }
+    fun editId(id: String, undo: Boolean = true, f: (Character) -> Character) {
+        val c = chars.firstOrNull { it.id == id } ?: return
         val n = f(c)
         if (n == c) return
-        if (undo) hist.getOrPut(c.id) { mutableListOf() }.apply { add(c); if (size > 80) removeAt(0) }
+        if (undo) { hist.getOrPut(c.id) { mutableListOf() }.apply { add(c); if (size > 80) removeAt(0) }; lastEdited = c.id }
         chars = chars.map { if (it.id == c.id) n else it }
         save()
     }
     fun undo() {
-        val c = active ?: return
+        val c = active ?: chars.firstOrNull { it.id == lastEdited } ?: return
         val h = hist[c.id]
         if (h.isNullOrEmpty()) { msg("Нечего отменять"); return }
         val prev = h.removeAt(h.lastIndex)
@@ -117,36 +122,39 @@ class AppVM(app: Application) : AndroidViewModel(app) {
     private fun Character.logged(k: String, v: Int, src: String, before: Character) = copy(
         log = (listOf(LogEntry(System.currentTimeMillis(), k, v, src, before.hp.current, hp.current, before.hp.temp, hp.temp)) + log).take(200)
     )
-    fun damage(n: Int, src: String) {
-        if (n <= 0) return
-        val c = active ?: return
-        edit {
+    fun damage(n: Int, src: String, id: String? = activeId) {
+        if (n <= 0 || id == null) return
+        val c = chars.firstOrNull { it.id == id } ?: return
+        editId(id) {
             val t = minOf(it.hp.temp, n); val left = n - t
             val ds = if (it.hp.current == 0 && left > 0) it.deathSaves.copy(fail = minOf(3, it.deathSaves.fail + 1)) else it.deathSaves
             it.copy(hp = it.hp.copy(temp = it.hp.temp - t, current = maxOf(0, it.hp.current - left)), deathSaves = ds).logged("dmg", n, src, it)
         }
         flash("dmg")
-        if (c.effects.any { it.conc }) msg("◎ −$n. Концентрация: спасбросок ТЕЛ, Сл ${(n / 2).coerceIn(10, 30)}", undo = true, long = true)
-        else msg("−$n урона" + (if (src.isNotBlank()) " · $src" else ""), undo = true)
+        val who = if (id != activeId) "${c.name}: " else ""
+        if (c.effects.any { it.conc }) msg("◎ $who−$n. Концентрация: спасбросок ТЕЛ, Сл ${(n / 2).coerceIn(10, 30)}", undo = true, long = true)
+        else msg("$who−$n урона" + (if (src.isNotBlank()) " · $src" else ""), undo = true)
     }
-    fun heal(n: Int, src: String) {
-        if (n <= 0) return
-        edit {
+    fun heal(n: Int, src: String, id: String? = activeId) {
+        if (n <= 0 || id == null) return
+        val c = chars.firstOrNull { it.id == id } ?: return
+        editId(id) {
             val ds = if (it.hp.current == 0) DeathSaves() else it.deathSaves
             it.copy(hp = it.hp.copy(current = minOf(it.hp.max, it.hp.current + n)), deathSaves = ds).logged("heal", n, src, it)
         }
         flash("heal")
-        msg("+$n хитов" + (if (src.isNotBlank()) " · $src" else ""), undo = true)
+        msg((if (id != activeId) "${c.name}: " else "") + "+$n хитов" + (if (src.isNotBlank()) " · $src" else ""), undo = true)
     }
-    fun setTemp(n: Int, src: String) {
-        edit { it.copy(hp = it.hp.copy(temp = maxOf(0, n))).logged("temp", n, src, it) }
+    fun setTemp(n: Int, src: String, id: String? = activeId) {
+        if (id == null) return
+        editId(id) { it.copy(hp = it.hp.copy(temp = maxOf(0, n))).logged("temp", n, src, it) }
         flash("temp")
         msg("🛡 Временные хиты: $n", undo = true)
     }
-    fun setHp(cur: Int, max: Int, temp: Int) = edit {
+    fun setHp(cur: Int, max: Int, temp: Int, id: String? = activeId) = id?.let { editId(it) {
         val mx = maxOf(1, max)
         it.copy(hp = Hp(mx, cur.coerceIn(0, mx), maxOf(0, temp))).logged("set", 0, "Правка вручную", it)
-    }
+    } }
     fun clearLog() = edit { it.copy(log = emptyList()) }
 
     /* ---------- отдых ---------- */
@@ -230,5 +238,78 @@ class AppVM(app: Application) : AndroidViewModel(app) {
         if (add.isEmpty()) { msg("Новых действий в умениях не нашёл"); return }
         edit { it.copy(actions = it.actions + add) }
         msg("Добавлено: " + add.joinToString { it.name }, undo = true)
+    }
+
+    /* ---------- умения: умение + заряды + действие одной формой ---------- */
+    fun saveAbility(oldName: String?, f: Feature, res: Resource?, act: Action?) {
+        edit { c ->
+            val key = norm(oldName ?: "")
+            val feats = if (oldName == null) c.features + f else c.features.map { if (norm(it.name) == key) f else it }
+            var resources = if (oldName == null) c.resources else c.resources.filter { norm(it.name) != key }
+            if (res != null) {
+                val old = if (oldName == null) null else c.resources.firstOrNull { norm(it.name) == key }
+                val pos = if (oldName == null) -1 else c.resources.indexOfFirst { norm(it.name) == key }
+                val nr = res.copy(used = minOf(old?.used ?: 0, res.max))
+                resources = if (pos >= 0) resources.toMutableList().apply { add(minOf(pos, size), nr) } else resources + nr
+            }
+            var actions = if (oldName == null) c.actions else c.actions.filter { norm(it.name) != key }
+            if (act != null) {
+                val pos = if (oldName == null) -1 else c.actions.indexOfFirst { norm(it.name) == key }
+                actions = if (pos >= 0) actions.toMutableList().apply { add(minOf(pos, size), act) } else actions + act
+            }
+            c.copy(features = feats, resources = resources, actions = actions)
+        }
+        msg(if (oldName == null) "✦ «${f.name}» добавлено" + (if (res != null) " · заряды ${res.max}" else "") + (if (act != null) " · в «Бой»" else "") else "«${f.name}» сохранено", undo = true)
+    }
+    fun deleteAbility(name: String) {
+        val k = norm(name)
+        edit { c -> c.copy(features = c.features.filter { norm(it.name) != k }, resources = c.resources.filter { norm(it.name) != k }, actions = c.actions.filter { norm(it.name) != k }) }
+        msg("«$name» удалено", undo = true)
+    }
+
+    /* ---------- повышение уровня ---------- */
+    fun applyLevelUp(next: Character, summary: String) {
+        edit { next }
+        msg("⬆ $summary", undo = true, long = true)
+    }
+
+    /* ---------- кубики ---------- */
+    fun addRoll(r: Roll) { rolls = (listOf(r) + rolls).take(30) }
+
+    /* ---------- режим мастера ---------- */
+    private fun gmSet(f: (GmState) -> GmState) { gm = f(gm).let { g -> g.copy(list = g.list.sortedWith(compareByDescending<Combatant> { it.init }.thenBy { it.name })) }; save() }
+    fun gmAddMonsters(name: String, count: Int, hp: Int, ac: Int, initMod: Int) {
+        val n = count.coerceIn(1, 20)
+        val add = (1..n).map { k -> Combatant(name = if (n > 1) "$name $k" else name, init = d(20) + initMod, hp = hp, maxHp = hp, ac = ac) }
+        gmSet { it.copy(list = it.list + add) }
+        msg("Добавлено: ${add.joinToString { "${it.name} (иниц. ${it.init})" }}", long = true)
+    }
+    fun gmAddParty() {
+        val have = gm.list.map { it.charId }.toSet()
+        val add = chars.filter { it.id !in have }.map { c -> Combatant(name = c.name, init = d(20) + c.init, charId = c.id, ac = c.ac) }
+        if (add.isEmpty()) { msg("Вся группа уже в инициативе"); return }
+        gmSet { it.copy(list = it.list + add) }
+        msg("🎲 Инициатива группы: " + add.joinToString { "${it.name} ${it.init}" }, long = true)
+    }
+    fun gmUpdate(id: String, f: (Combatant) -> Combatant) = gmSet { g -> g.copy(list = g.list.map { if (it.id == id) f(it) else it }) }
+    fun gmRemove(id: String) = gmSet { g -> g.copy(list = g.list.filter { it.id != id }, turnId = if (g.turnId == id) "" else g.turnId) }
+    fun gmNext() {
+        val l = gm.list; if (l.isEmpty()) return
+        val i = l.indexOfFirst { it.id == gm.turnId }
+        val ni = if (i < 0) 0 else (i + 1) % l.size
+        val newRound = when { gm.round == 0 -> 1; i >= 0 && ni == 0 -> gm.round + 1; else -> gm.round }
+        gmSet { it.copy(turnId = l[ni].id, round = newRound) }
+        msg("Ход: ${l[ni].name}" + if (newRound != gm.round || ni == 0) " · раунд $newRound" else "")
+    }
+    fun gmEnd(keepParty: Boolean = true) {
+        gmSet { g -> g.copy(round = 0, turnId = "", list = if (keepParty) g.list.filter { it.charId.isNotEmpty() } else emptyList()) }
+        msg("Бой окончен")
+    }
+    fun gmHp(cid: String, delta: Int) {
+        val cb = gm.list.firstOrNull { it.id == cid } ?: return
+        if (cb.charId.isNotEmpty()) { if (delta < 0) damage(-delta, "Мастер", cb.charId) else heal(delta, "Мастер", cb.charId); return }
+        gmUpdate(cid) { it.copy(hp = (it.hp + delta).coerceIn(0, maxOf(it.maxHp, it.hp + delta))) }
+        val n = gm.list.first { it.id == cid }
+        msg("${n.name}: ${if (delta < 0) "−${-delta}" else "+$delta"} → ${n.hp}/${n.maxHp}" + if (n.hp == 0) " ☠" else "")
     }
 }

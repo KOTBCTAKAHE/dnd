@@ -78,7 +78,14 @@ data class Character(
 )
 
 @Serializable
-data class Saved(val chars: List<Character> = emptyList(), val theme: String = "dark", val tabId: String = "fight")
+data class Saved(val chars: List<Character> = emptyList(), val theme: String = "dark", val tabId: String = "fight", val gm: GmState = GmState())
+
+/* ---------- режим мастера ---------- */
+@Serializable data class Combatant(
+    val id: String = uid(), val name: String = "", val init: Int = 0, val hp: Int = 0, val maxHp: Int = 0, val ac: Int = 10,
+    val charId: String = "", val conditions: List<String> = emptyList(), val note: String = ""
+)
+@Serializable data class GmState(val round: Int = 0, val turnId: String = "", val list: List<Combatant> = emptyList())
 
 /* ---------- справочники D&D 5e (2024) ---------- */
 data class Ab(val id: String, val short: String, val full: String)

@@ -60,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -98,11 +99,13 @@ fun Panel(
     border: Color = LocalPal.current.line,
     radius: Dp = 16.dp,
     padding: Dp = 12.dp,
+    shadow: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(radius)
     Column(
         modifier
+            .then(if (shadow > 0.dp) Modifier.shadow(shadow, shape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f)) else Modifier)
             .clip(shape)
             .then(if (brush != null) Modifier.background(brush) else Modifier.background(bg))
             .border(1.dp, border, shape)

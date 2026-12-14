@@ -16,7 +16,7 @@ android {
         minSdk 26
         targetSdk 34
         versionCode runNumber
-        versionName "2.0.${runNumber}"
+        versionName "3.0.${runNumber}"
     }
 
     // Постоянный ключ подписи: обновления ставятся поверх, персонажи не теряются.

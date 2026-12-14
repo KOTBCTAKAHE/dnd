@@ -38,8 +38,11 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0.${{ github.run_number }}
-          name: Лист D&D v2.0.${{ github.run_number }}
-          body: Скачай DndSheet.apk ниже и установи на телефон.
+          tag_name: v3.0.${{ github.run_number }}
+          name: Лист D&D v3.0.${{ github.run_number }}
+          body: |
+            ${{ github.event.head_commit.message }}
+
+            Скачай DndSheet.apk ниже и установи на телефон (или обнови прямо в приложении).
           files: DndSheet.apk
           make_latest: true

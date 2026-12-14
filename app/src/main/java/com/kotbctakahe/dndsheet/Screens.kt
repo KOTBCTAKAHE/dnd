@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Animatable
@@ -114,6 +115,13 @@ sealed interface Sh {
     data class Info(val title: String, val text: String, val mark: String? = null) : Sh
     data class Confirm(val text: String, val yes: () -> Unit) : Sh
     data object HpPad : Sh
+    data class HpPadFor(val id: String) : Sh
+    data class Ability(val name: String?, val tpl: Tpl? = null) : Sh
+    data object Templates : Sh
+    data object LevelUp : Sh
+    data object Dice : Sh
+    data object GmAdd : Sh
+    data class GmEdit(val id: String) : Sh
     data object Std : Sh
     data object MoneyEdit : Sh
     data object Notes : Sh
@@ -147,16 +155,24 @@ fun App(vm: AppVM, ui: UiCtl, sheet: Sh?, onDismiss: () -> Unit) {
     }
     CompositionLocalProvider(LocalUi provides ui) {
         Box(Modifier.fillMaxSize().background(pal.bg)) {
+            // мягкое свечение сверху
+            Box(Modifier.fillMaxWidth().height(280.dp).background(Brush.verticalGradient(listOf(pal.gold.copy(alpha = if (pal.light) 0.10f else 0.09f), Color.Transparent))))
+            val route = if (vm.gmOpen) "gm" else vm.activeId ?: "list"
             AnimatedContent(
-                targetState = vm.activeId, label = "screen",
+                targetState = route, label = "screen",
                 transitionSpec = {
-                    if (targetState != null) (slideInHorizontally(tween(300)) { it / 4 } + fadeIn(tween(300))) togetherWith (slideOutHorizontally(tween(300)) { -it / 4 } + fadeOut(tween(200)))
+                    if (targetState != "list") (slideInHorizontally(tween(300)) { it / 4 } + fadeIn(tween(300))) togetherWith (slideOutHorizontally(tween(300)) { -it / 4 } + fadeOut(tween(200)))
                     else (slideInHorizontally(tween(300)) { -it / 4 } + fadeIn(tween(300))) togetherWith (slideOutHorizontally(tween(300)) { it / 4 } + fadeOut(tween(200)))
                 }
-            ) { id ->
-                val c = vm.chars.firstOrNull { it.id == id }
-                if (c == null) ListScreen(vm) else SheetScreen(vm, c)
+            ) { r ->
+                val c = vm.chars.firstOrNull { it.id == r }
+                when {
+                    r == "gm" -> GmScreen(vm)
+                    c == null -> ListScreen(vm)
+                    else -> SheetScreen(vm, c)
+                }
             }
+            UpdateDialog(vm)
             SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(10.dp)) { data ->
                 Snackbar(data, containerColor = Color(0xF0100D0B), contentColor = Color(0xFFF1E7DA), actionColor = GoldA, shape = RoundedCornerShape(14.dp))
             }
@@ -167,7 +183,7 @@ fun App(vm: AppVM, ui: UiCtl, sheet: Sh?, onDismiss: () -> Unit) {
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 containerColor = pal.panel, contentColor = pal.text,
             ) {
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 28.dp).imePadding()) { SheetContent(vm, sheet) }
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 28.dp).imePadding()) { key(sheet) { SheetContent(vm, sheet) } }
             }
         }
     }
@@ -190,10 +206,16 @@ fun ListScreen(vm: AppVM) {
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) { Title("Лист персонажа", size = 24.sp); Text("D&D 5e · 2024", color = pal.muted, fontSize = 13.sp) }
-                Sq("🎨", size = 42.dp, fontSize = 18.sp) { ui.open(Sh.Themes) }
+                ListMenu(vm)
             }
         }
         item { Btn("＋ Добавить персонажа", Modifier.fillMaxWidth(), gold = true) { ui.open(Sh.Import) } }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ToolCard("🎲", "Кубики", "к4 … к100", Modifier.weight(1f)) { ui.open(Sh.Dice) }
+                ToolCard("👑", "Режим мастера", if (vm.gm.round > 0) "бой · раунд ${vm.gm.round}" else "группа и инициатива", Modifier.weight(1f)) { vm.gmOpen = true }
+            }
+        }
         if (vm.chars.isEmpty()) item {
             Column(Modifier.fillMaxWidth().padding(vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("🛡️", fontSize = 54.sp)
@@ -204,12 +226,16 @@ fun ListScreen(vm: AppVM) {
             }
         }
         items(vm.chars, key = { it.id }) { c ->
-            Panel(Modifier.fillMaxWidth().animateItem().press { vm.open(c.id) }, padding = 14.dp) {
+            Panel(Modifier.fillMaxWidth().animateItem().press { vm.open(c.id) }, brush = Brush.linearGradient(listOf(pal.hpTop, pal.panel)), radius = 20.dp, padding = 14.dp, shadow = 6.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(c, 58.dp)
+                    Avatar(c, 62.dp)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Title(c.name, size = 19.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Title(c.name, Modifier.weight(1f, fill = false), size = 19.sp)
+                            Spacer(Modifier.width(8.dp))
+                            Chip("ур. ${c.level}", color = pal.gold, fg = pal.gold2, small = true)
+                        }
                         Text(listOf(c.species, if (c.cls.isNotBlank()) "${c.cls} ${c.level}" else "Уровень ${c.level}").filter { it.isNotBlank() }.joinToString(" · "), color = pal.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.height(8.dp))
                         HpBar(c)
@@ -272,8 +298,10 @@ fun SheetScreen(vm: AppVM, c: Character) {
 fun BottomNav(tabs: List<TabDef>, current: Int, onSelect: (Int) -> Unit) {
     val pal = LocalPal.current
     Row(
-        Modifier.fillMaxWidth().background(pal.panel).border(width = 1.dp, color = pal.line, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-            .navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
+        Modifier.navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 8.dp, top = 4.dp).fillMaxWidth()
+            .shadow(10.dp, RoundedCornerShape(26.dp), ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(RoundedCornerShape(26.dp)).background(pal.panel).border(1.dp, pal.line, RoundedCornerShape(26.dp))
+            .padding(horizontal = 6.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceAround
     ) {
         tabs.forEachIndexed { i, t ->
@@ -321,6 +349,8 @@ fun TopBar(vm: AppVM, c: Character) {
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = pal.panel) {
                 val close = { menu = false }
+                MenuItem("⬆  Повысить уровень", pal.gold2, close) { ui.open(Sh.LevelUp) }
+                MenuItem("🎲  Кубики", pal.text, close) { ui.open(Sh.Dice) }
                 MenuItem("↶  Отменить последнее", pal.text, close) { vm.undo() }
                 MenuItem("⤴  Экспорт в JSON", pal.text, close) { ui.open(Sh.Export(exportJson(listOf(c), true), c.name)) }
                 MenuItem("🖼  Сменить портрет", pal.text, close) { ui.pickPortrait() }
@@ -349,7 +379,7 @@ fun HpCard(vm: AppVM, c: Character) {
     val big = TextStyle(fontFamily = Serif, fontWeight = FontWeight.ExtraBold, fontSize = 40.sp, color = pal.text)
     Panel(
         Modifier.padding(horizontal = 14.dp).fillMaxWidth().animateContentSize(tween(250)).drawWithContent { drawContent(); drawRect(flash.value) },
-        brush = Brush.linearGradient(listOf(pal.hpTop, pal.panel)), radius = 20.dp, padding = 14.dp
+        brush = Brush.linearGradient(listOf(pal.hpTop, pal.panel)), radius = 22.dp, padding = 14.dp, shadow = 8.dp
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { ui.open(Sh.HpPad) }) {
@@ -423,5 +453,39 @@ fun CombatStrip(vm: AppVM, c: Character) {
         }
         Spacer(Modifier.width(6.dp))
         Btn("▶ Ход", gold = true, small = true) { vm.nextTurn() }
+    }
+}
+
+@Composable
+fun ToolCard(icon: String, title: String, sub: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val pal = LocalPal.current
+    Row(
+        modifier.press(onClick = onClick).shadow(4.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(pal.panel).border(1.dp, pal.line, RoundedCornerShape(18.dp)).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(pal.onBg), contentAlignment = Alignment.Center) { Text(icon, fontSize = 20.sp) }
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(title, fontWeight = FontWeight.Bold, color = pal.text, fontSize = 14.5.sp, maxLines = 1)
+            Text(sub, color = pal.muted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+fun ListMenu(vm: AppVM) {
+    val pal = LocalPal.current
+    val ui = LocalUi.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Sq("⋯", size = 42.dp, fontSize = 20.sp) { open = true }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = pal.panel) {
+            val close = { open = false }
+            MenuItem("🎨  Оформление", pal.text, close) { ui.open(Sh.Themes) }
+            MenuItem(if (Updater.checking) "⟳  Проверяю…" else "⟳  Проверить обновления", pal.text, close) { Updater.check(ctx, true) { vm.msg(it) } }
+            if (vm.chars.size > 1) MenuItem("⤴  Выгрузить всех в JSON", pal.text, close) { ui.open(Sh.Export(exportJson(vm.chars, false), "characters")) }
+            DropdownMenuItem(text = { Text("Версия ${Updater.localName(ctx)}", color = pal.muted, fontSize = 12.sp) }, onClick = close, enabled = false)
+        }
     }
 }
