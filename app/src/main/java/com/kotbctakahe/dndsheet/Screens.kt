@@ -35,6 +35,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -156,7 +158,7 @@ fun App(vm: AppVM, ui: UiCtl, sheet: Sh?, onDismiss: () -> Unit) {
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 containerColor = pal.panel, contentColor = pal.text,
             ) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 28.dp).imePadding()) { SheetContent(vm, sheet) }
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 28.dp).imePadding()) { SheetContent(vm, sheet) }
             }
         }
     }

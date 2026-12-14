@@ -30,7 +30,7 @@
   "speed": 30,
   "initiativeBonus": 0,           // добавка к ЛОВ
   "proficiencyBonus": null,       // null — считать по уровню
-  "heroicInspiration": true,
+  "inspiration": 2,               // сколько героических вдохновений (старое "heroicInspiration": true тоже понимается)
   "senses": "Тёмное зрение 120 фт.",
   "conditions": ["poisoned"],     // id состояний ниже
   "exhaustion": 0,
