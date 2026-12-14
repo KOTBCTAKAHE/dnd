@@ -39,7 +39,7 @@
   "ac": 15,
   "acNote": "Защита без доспехов: 10 + ЛОВ + ТЕЛ",
   "speed": 30,
-  "heroicInspiration": true,
+  "inspiration": 1,
   "senses": "Тёмное зрение 120 фт.",
   "attacks": [
     {

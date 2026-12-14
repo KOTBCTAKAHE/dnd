@@ -1,0 +1,4 @@
+-keep class com.kotbctakahe.dndsheet.** { *; }
+-keepattributes *Annotation*, InnerClasses, Signature
+-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
+-dontwarn org.jetbrains.annotations.**

@@ -2,7 +2,7 @@ name: Сборка APK
 
 on:
   push:
-    branches: [main, master]
+    branches: ['**']
   workflow_dispatch:
 
 permissions:
@@ -35,10 +35,11 @@ jobs:
           path: DndSheet.apk
 
       - name: Опубликовать релиз
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Лист D&D v1.0.${{ github.run_number }}
+          tag_name: v2.0.${{ github.run_number }}
+          name: Лист D&D v2.0.${{ github.run_number }}
           body: Скачай DndSheet.apk ниже и установи на телефон.
           files: DndSheet.apk
           make_latest: true
