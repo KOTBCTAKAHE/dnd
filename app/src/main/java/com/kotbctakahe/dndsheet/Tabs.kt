@@ -182,7 +182,7 @@ fun FightTab(vm: AppVM, c: Character) {
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
                                 if (edit) ui.open(Sh.Form("attack", i)) else ui.open(Sh.Info(a.name, listOf("Бонус атаки: ${a.bonus.ifBlank { "—" }}", "Урон: ${a.damage.ifBlank { "—" }}", a.notes).filter { it.isNotBlank() }.joinToString("\n"), "action"))
-                            }.padding(6.dp),
+                            }.padding(start = 6.dp, top = 6.dp, bottom = 6.dp, end = 2.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(Modifier.widthIn(min = 46.dp).clip(RoundedCornerShape(10.dp)).background(pal.panel).border(1.dp, pal.line, RoundedCornerShape(10.dp)).padding(horizontal = 6.dp, vertical = 5.dp), contentAlignment = Alignment.Center) {
@@ -194,6 +194,7 @@ fun FightTab(vm: AppVM, c: Character) {
                                 Text(a.damage, fontSize = 13.sp, color = pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             if (edit) Text("✎", color = pal.muted)
+                            else AttackButtons(vm, a.name, a.bonus, a.damage)
                         }
                     }
                 }
@@ -314,7 +315,7 @@ fun HeroTab(vm: AppVM, c: Character) {
                     StatBox("КД", Modifier.weight(1f), edit) {
                         if (edit) NumInline(c.ac, Modifier.fillMaxWidth(), numStyle) { v -> vm.edit(undo = false) { it.copy(ac = v) } } else Text("${c.ac}", style = numStyle)
                     }
-                    StatBox("Инициатива", Modifier.weight(1f)) { Text(sg(c.init), style = numStyle) }
+                    StatBox("Инициатива 🎲", Modifier.weight(1f).clickable { vm.roll(d20Spec("Инициатива", c.init)) }) { Text(sg(c.init), style = numStyle) }
                     StatBox("Скорость", Modifier.weight(1f), edit) {
                         if (edit) NumInline(c.speed, Modifier.fillMaxWidth(), numStyle) { v -> vm.edit(undo = false) { it.copy(speed = v) } } else Text("${c.speed}", style = numStyle)
                     }
@@ -363,8 +364,9 @@ fun HeroTab(vm: AppVM, c: Character) {
                     val p = c.skills[s.id] ?: 0
                     val nameCol by animateColorAsState(if (p > 0) pal.gold2 else pal.text, label = "skc")
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(enabled = edit) {
-                            vm.edit { x -> val n = ((x.skills[s.id] ?: 0) + 1) % 3; x.copy(skills = if (n == 0) x.skills - s.id else x.skills + (s.id to n)) }
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable {
+                            if (edit) vm.edit { x -> val n = ((x.skills[s.id] ?: 0) + 1) % 3; x.copy(skills = if (n == 0) x.skills - s.id else x.skills + (s.id to n)) }
+                            else vm.roll(d20Spec(s.name, c.skillB(s.id)))
                         }.padding(vertical = 8.dp, horizontal = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -375,7 +377,7 @@ fun HeroTab(vm: AppVM, c: Character) {
                         Rolling(c.skillB(s.id), TextStyle(fontFamily = Serif, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = pal.text), Modifier.widthIn(min = 36.dp), fmt = { sg(it) })
                     }
                 }
-                if (edit) Hint("Нажми на навык: нет → владение → компетентность.")
+                Hint(if (edit) "Нажми на навык: нет → владение → компетентность." else "Нажми на навык, спасбросок или модификатор — бросок к20 с бонусом.")
             }
         }
     }
@@ -431,7 +433,7 @@ private fun AbilityCard(vm: AppVM, c: Character, ab: Ab, edit: Boolean, modifier
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(ab.short, fontSize = 11.sp, letterSpacing = 1.sp, color = pal.muted, fontWeight = FontWeight.Bold)
-        Rolling(c.m(ab.id), TextStyle(fontFamily = Serif, fontWeight = FontWeight.ExtraBold, fontSize = 28.sp, color = pal.gold2), fmt = { sg(it) })
+        Rolling(c.m(ab.id), TextStyle(fontFamily = Serif, fontWeight = FontWeight.ExtraBold, fontSize = 28.sp, color = pal.gold2), Modifier.clip(RoundedCornerShape(10.dp)).clickable { vm.roll(d20Spec("Проверка: ${ab.full}", c.m(ab.id))) }.padding(horizontal = 8.dp), fmt = { sg(it) })
         if (edit) Row(verticalAlignment = Alignment.CenterVertically) {
             Sq("−", size = 28.dp, fontSize = 15.sp) { vm.edit { x -> x.copy(abilities = x.abilities + (ab.id to maxOf(1, x.score(ab.id) - 1))) } }
             NumInline(c.score(ab.id), Modifier.width(40.dp), TextStyle(fontWeight = FontWeight.Bold, fontSize = 16.sp)) { v -> vm.edit(undo = false) { x -> x.copy(abilities = x.abilities + (ab.id to v.coerceIn(1, 30))) } }
@@ -439,7 +441,10 @@ private fun AbilityCard(vm: AppVM, c: Character, ab: Ab, edit: Boolean, modifier
         } else Text("${c.score(ab.id)}", fontSize = 14.sp, color = pal.muted, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(4.dp))
         Row(
-            Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = edit) { vm.edit { x -> x.copy(saves = if (ab.id in x.saves) x.saves - ab.id else x.saves + ab.id) } }.padding(horizontal = 6.dp, vertical = 3.dp),
+            Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                if (edit) vm.edit { x -> x.copy(saves = if (ab.id in x.saves) x.saves - ab.id else x.saves + ab.id) }
+                else vm.roll(d20Spec("Спасбросок: ${ab.full}", c.saveB(ab.id)))
+            }.background(if (edit) androidx.compose.ui.graphics.Color.Transparent else pal.panel).padding(horizontal = 6.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Dot(prof, size = 12.dp)
@@ -469,7 +474,7 @@ fun MagicTab(vm: AppVM, c: Character) {
                 }
                 if (sc.ability.isNotBlank()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatBox("Сл. спасброска", Modifier.weight(1f)) { Text("${8 + c.pb + c.m(sc.ability)}", fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 21.sp, color = pal.text) }
-                    StatBox("Бонус атаки", Modifier.weight(1f)) { Text(sg(c.pb + c.m(sc.ability)), fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 21.sp, color = pal.text) }
+                    StatBox("Атака 🎲", Modifier.weight(1f).clickable { vm.roll(d20Spec("Атака заклинанием", c.pb + c.m(sc.ability))) }) { Text(sg(c.pb + c.m(sc.ability)), fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 21.sp, color = pal.text) }
                     StatBox("Хар-ка", Modifier.weight(1f)) { Text(ABN[sc.ability]?.short ?: "", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = pal.text) }
                 }
             }
@@ -668,6 +673,21 @@ fun MoreTab(vm: AppVM, c: Character) {
                 Spacer(Modifier.height(8.dp))
                 Field("Откуда КД", c.acNote) { v -> vm.edit(undo = false) { it.copy(acNote = v) } }
             }
+        }
+    }
+}
+
+/** Две кнопки атаки: 🎯 попадание (к20 + бонус) и 💥 урон. После попадания карточка предложит урон (на крите — удвоенный). */
+@Composable
+fun AttackButtons(vm: AppVM, name: String, bonus: String, damage: String) {
+    val pal = LocalPal.current
+    val (hit, dmg) = attackSpecs(name, bonus, damage)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.press { vm.roll(hit) }.clip(RoundedCornerShape(10.dp)).background(pal.redBg).border(1.dp, pal.red, RoundedCornerShape(10.dp)).padding(horizontal = 9.dp, vertical = 7.dp)) {
+            Text("🎯", fontSize = 15.sp)
+        }
+        if (dmg != null) Box(Modifier.press { vm.roll(dmg) }.clip(RoundedCornerShape(10.dp)).background(pal.onBg).border(1.dp, pal.gold, RoundedCornerShape(10.dp)).padding(horizontal = 9.dp, vertical = 7.dp)) {
+            Text("💥", fontSize = 15.sp)
         }
     }
 }

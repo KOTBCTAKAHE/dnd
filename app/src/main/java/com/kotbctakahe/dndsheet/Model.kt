@@ -83,9 +83,19 @@ data class Saved(val chars: List<Character> = emptyList(), val theme: String = "
 /* ---------- режим мастера ---------- */
 @Serializable data class Combatant(
     val id: String = uid(), val name: String = "", val init: Int = 0, val hp: Int = 0, val maxHp: Int = 0, val ac: Int = 10,
-    val charId: String = "", val conditions: List<String> = emptyList(), val note: String = ""
+    val charId: String = "", val conditions: List<String> = emptyList(), val note: String = "",
+    /** Игрок без листа (только имя, хиты, КД, инициатива). */
+    val pc: Boolean = false,
+    /** Из какого стат-блока бестиария. */
+    val blockId: String = "",
 )
-@Serializable data class GmState(val round: Int = 0, val turnId: String = "", val list: List<Combatant> = emptyList())
+@Serializable data class StatBlock(
+    val id: String = uid(), val name: String = "", val cr: String = "", val ac: Int = 10, val hp: Int = 1, val hpDice: String = "",
+    val initBonus: Int = 0, val speed: String = "30 фт.",
+    val abilities: Map<String, Int> = mapOf("str" to 10, "dex" to 10, "con" to 10, "int" to 10, "wis" to 10, "cha" to 10),
+    val attacks: List<Attack> = emptyList(), val notes: String = "",
+)
+@Serializable data class GmState(val round: Int = 0, val turnId: String = "", val list: List<Combatant> = emptyList(), val blocks: List<StatBlock> = emptyList())
 
 /* ---------- справочники D&D 5e (2024) ---------- */
 data class Ab(val id: String, val short: String, val full: String)

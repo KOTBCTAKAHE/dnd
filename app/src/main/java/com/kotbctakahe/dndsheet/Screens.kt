@@ -120,8 +120,11 @@ sealed interface Sh {
     data object Templates : Sh
     data object LevelUp : Sh
     data object Dice : Sh
-    data object GmAdd : Sh
+    data class GmAdd(val blockId: String?) : Sh
     data class GmEdit(val id: String) : Sh
+    data object GmParty : Sh
+    data object GmQuickPc : Sh
+    data class Block(val id: String?) : Sh
     data object Std : Sh
     data object MoneyEdit : Sh
     data object Notes : Sh
@@ -172,6 +175,7 @@ fun App(vm: AppVM, ui: UiCtl, sheet: Sh?, onDismiss: () -> Unit) {
                     else -> SheetScreen(vm, c)
                 }
             }
+            RollOverlay(vm)
             UpdateDialog(vm)
             SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(10.dp)) { data ->
                 Snackbar(data, containerColor = Color(0xF0100D0B), contentColor = Color(0xFFF1E7DA), actionColor = GoldA, shape = RoundedCornerShape(14.dp))

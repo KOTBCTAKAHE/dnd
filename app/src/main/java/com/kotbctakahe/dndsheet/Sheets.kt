@@ -74,13 +74,15 @@ fun SheetContent(vm: AppVM, sheet: Sh) {
         Sh.Templates -> if (c != null) TemplatesSheet(c)
         Sh.LevelUp -> if (c != null) LevelUpSheet(vm, c)
         Sh.Dice -> DiceSheet(vm)
-        Sh.GmAdd -> FormSheet(
-            "Добавить монстров",
-            listOf(F("name", "Название"), F("count", "Сколько", K.NUM, listOf("1" to "1", "2" to "2", "3" to "3", "4" to "4", "6" to "6")),
-                F("hp", "Хиты каждого", K.NUM), F("ac", "КД", K.NUM), F("init", "Бонус к инициативе (бросок сам)", K.NUM)),
-            mapOf("name" to "Гоблин", "count" to "1", "hp" to "7", "ac" to "15", "init" to "2"),
+        is Sh.GmAdd -> GmAddSheet(vm, sheet.blockId)
+        Sh.GmParty -> GmPartySheet(vm)
+        Sh.GmQuickPc -> FormSheet(
+            "Игрок без листа",
+            listOf(F("name", "Имя"), F("init", "Инициатива (что выкинул)", K.NUM), F("hp", "Хиты", K.NUM), F("ac", "КД", K.NUM)),
+            mapOf("name" to "", "init" to "10", "hp" to "20", "ac" to "14"),
             isNew = true, saveLabel = "Добавить", onCancel = ui.close, onDelete = null
-        ) { v -> vm.gmAddMonsters(v["name"].orEmpty().trim().ifBlank { "Монстр" }, v["count"]?.toIntOrNull() ?: 1, maxOf(1, v["hp"]?.toIntOrNull() ?: 1), v["ac"]?.toIntOrNull() ?: 10, v["init"]?.toIntOrNull() ?: 0); ui.close() }
+        ) { v -> vm.gmAddQuickPc(v["name"].orEmpty().trim(), v["init"]?.toIntOrNull() ?: 10, maxOf(1, v["hp"]?.toIntOrNull() ?: 1), v["ac"]?.toIntOrNull() ?: 10); ui.close() }
+        is Sh.Block -> BlockEditor(vm, sheet.id)
         is Sh.GmEdit -> GmEditSheet(vm, sheet.id)
         Sh.Std -> StdSheet(vm)
         Sh.MoneyEdit -> if (c != null) FormSheet(

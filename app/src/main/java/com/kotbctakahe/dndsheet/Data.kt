@@ -143,3 +143,25 @@ fun suggestResMax(r: Resource, c: Character, lvl: Int): Int? {
 
 val ASI_LEVELS = setOf(4, 8, 12, 16, 19)
 fun dieSides(d: String) = d.filter { it.isDigit() }.toIntOrNull() ?: 8
+
+/* ---------- примеры стат-блоков (по SRD 5.1, сверь со своей книгой) ---------- */
+private fun ab(s: Int, d: Int, c: Int, i: Int, w: Int, ch: Int) = mapOf("str" to s, "dex" to d, "con" to c, "int" to i, "wis" to w, "cha" to ch)
+val EXAMPLE_BLOCKS = listOf(
+    StatBlock(name = "Гоблин", cr = "1/4", ac = 15, hp = 7, hpDice = "2к6", initBonus = 2, abilities = ab(8, 14, 10, 10, 8, 8),
+        attacks = listOf(Attack("Скимитар", "+4", "1к6+2 рубящий"), Attack("Короткий лук", "+4", "1к6+2 колющий", "80/320 фт.")),
+        notes = "Ловкий побег: бонусным действием Отход или Засада."),
+    StatBlock(name = "Волк", cr = "1/4", ac = 13, hp = 11, hpDice = "2к8+2", initBonus = 2, speed = "40 фт.", abilities = ab(12, 15, 12, 3, 12, 6),
+        attacks = listOf(Attack("Укус", "+4", "2к4+2 колющий", "Цель: спасбросок Силы Сл 11, иначе сбита с ног")),
+        notes = "Тактика стаи: преимущество на атаку, если рядом с целью союзник волка."),
+    StatBlock(name = "Скелет", cr = "1/4", ac = 13, hp = 13, hpDice = "2к8+4", initBonus = 2, abilities = ab(10, 14, 15, 6, 8, 5),
+        attacks = listOf(Attack("Короткий меч", "+4", "1к6+2 колющий"), Attack("Короткий лук", "+4", "1к6+2 колющий", "80/320 фт.")),
+        notes = "Уязвимость к дробящему урону. Иммунитет к яду и отравлению."),
+    StatBlock(name = "Зомби", cr = "1/4", ac = 8, hp = 22, hpDice = "3к8+9", initBonus = -2, speed = "20 фт.", abilities = ab(13, 6, 16, 3, 6, 5),
+        attacks = listOf(Attack("Удар", "+3", "1к6+1 дробящий")),
+        notes = "Стойкость нежити: при падении до 0 хитов — спасбросок Телосложения Сл 5 + урон; при успехе остаётся 1 хит (не от излучения и не от крита)."),
+    StatBlock(name = "Орк", cr = "1/2", ac = 13, hp = 15, hpDice = "2к8+6", initBonus = 1, abilities = ab(16, 12, 16, 7, 11, 10),
+        attacks = listOf(Attack("Секира", "+5", "1к12+3 рубящий"), Attack("Метательное копьё", "+5", "1к6+3 колющий", "30/120 фт.")),
+        notes = "Агрессивный: бонусным действием перемещается к видимому врагу на свою скорость."),
+    StatBlock(name = "Бандит", cr = "1/8", ac = 12, hp = 11, hpDice = "2к8+2", initBonus = 1, abilities = ab(11, 12, 12, 10, 10, 10),
+        attacks = listOf(Attack("Скимитар", "+3", "1к6+1 рубящий"), Attack("Лёгкий арбалет", "+3", "1к8+1 колющий", "80/320 фт."))),
+)

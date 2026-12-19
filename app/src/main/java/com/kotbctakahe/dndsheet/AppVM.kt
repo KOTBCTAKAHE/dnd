@@ -31,6 +31,8 @@ class AppVM(app: Application) : AndroidViewModel(app) {
     var gm by mutableStateOf(GmState()); private set
     var gmOpen by mutableStateOf(false)
     var rolls by mutableStateOf(listOf<Roll>())
+    var lastRoll by mutableStateOf<Roll?>(null)
+    var lastSpec by mutableStateOf<RollSpec?>(null); private set
     private var lastEdited: String? = null
     var flashKind by mutableStateOf(""); private set
     var flashTick by mutableStateOf(0L); private set
@@ -275,22 +277,41 @@ class AppVM(app: Application) : AndroidViewModel(app) {
 
     /* ---------- кубики ---------- */
     fun addRoll(r: Roll) { rolls = (listOf(r) + rolls).take(30) }
+    /** Бросок по нажатию: показывает карточку результата и пишет в историю кубиков. */
+    fun roll(spec: RollSpec) { val r = execute(spec); lastSpec = spec; lastRoll = r; addRoll(r) }
 
     /* ---------- режим мастера ---------- */
     private fun gmSet(f: (GmState) -> GmState) { gm = f(gm).let { g -> g.copy(list = g.list.sortedWith(compareByDescending<Combatant> { it.init }.thenBy { it.name })) }; save() }
-    fun gmAddMonsters(name: String, count: Int, hp: Int, ac: Int, initMod: Int) {
-        val n = count.coerceIn(1, 20)
-        val add = (1..n).map { k -> Combatant(name = if (n > 1) "$name $k" else name, init = d(20) + initMod, hp = hp, maxHp = hp, ac = ac) }
+    /**
+     * manualInit — значение, которое мастер бросил сам; shared — одна инициатива на всю группу;
+     * hpDice — если задано («2к6+2»), хиты бросаются каждому отдельно.
+     */
+    fun gmAddMonsters(name: String, count: Int, hp: Int, ac: Int, initMod: Int, manualInit: Int? = null, shared: Boolean = true, hpDice: String = "", blockId: String = "") {
+        val n = count.coerceIn(1, 30)
+        val base = gm.list.count { it.name.startsWith(name) && it.charId.isEmpty() && !it.pc }
+        val sharedRoll = manualInit ?: (d(20) + initMod)
+        val hd = parseDice(hpDice)
+        val add = (1..n).map { k ->
+            val h = hd?.let { (dc, m) -> maxOf(1, dc.sumOf { (c, s) -> (1..c).sumOf { d(s) } } + m) } ?: hp
+            Combatant(name = if (n > 1 || base > 0) "$name ${base + k}" else name, init = if (manualInit != null || shared) sharedRoll else d(20) + initMod, hp = h, maxHp = h, ac = ac, blockId = blockId)
+        }
         gmSet { it.copy(list = it.list + add) }
-        msg("Добавлено: ${add.joinToString { "${it.name} (иниц. ${it.init})" }}", long = true)
+        msg("Добавлено: " + if (shared || manualInit != null) "${add.size} × $name · инициатива ${sharedRoll}" else add.joinToString { "${it.name} ${it.init}" }, long = true)
     }
-    fun gmAddParty() {
-        val have = gm.list.map { it.charId }.toSet()
-        val add = chars.filter { it.id !in have }.map { c -> Combatant(name = c.name, init = d(20) + c.init, charId = c.id, ac = c.ac) }
-        if (add.isEmpty()) { msg("Вся группа уже в инициативе"); return }
+    /** inits: charId → инициатива (null — бросить к20 + инициатива персонажа). */
+    fun gmAddParty(inits: Map<String, Int?>) {
+        val add = inits.mapNotNull { (id, v) -> chars.firstOrNull { it.id == id }?.let { c -> Combatant(name = c.name, init = v ?: (d(20) + c.init), charId = c.id, ac = c.ac) } }
+        if (add.isEmpty()) return
         gmSet { it.copy(list = it.list + add) }
-        msg("🎲 Инициатива группы: " + add.joinToString { "${it.name} ${it.init}" }, long = true)
+        msg("Инициатива: " + add.joinToString { "${it.name} ${it.init}" }, long = true)
     }
+    fun gmAddQuickPc(name: String, init: Int, hp: Int, ac: Int) {
+        gmSet { it.copy(list = it.list + Combatant(name = name, init = init, hp = hp, maxHp = hp, ac = ac, pc = true)) }
+        msg("Игрок $name добавлен · инициатива $init")
+    }
+    fun gmSaveBlock(b: StatBlock) = gmSet { g -> g.copy(blocks = if (g.blocks.any { it.id == b.id }) g.blocks.map { if (it.id == b.id) b else it } else g.blocks + b) }
+    fun gmDeleteBlock(id: String) = gmSet { g -> g.copy(blocks = g.blocks.filter { it.id != id }) }
+    fun gmAddExamples() { gmSet { g -> g.copy(blocks = g.blocks + EXAMPLE_BLOCKS.filter { e -> g.blocks.none { it.name == e.name } }.map { it.copy(id = uid()) }) }; msg("Добавлены примеры монстров") }
     fun gmUpdate(id: String, f: (Combatant) -> Combatant) = gmSet { g -> g.copy(list = g.list.map { if (it.id == id) f(it) else it }) }
     fun gmRemove(id: String) = gmSet { g -> g.copy(list = g.list.filter { it.id != id }, turnId = if (g.turnId == id) "" else g.turnId) }
     fun gmNext() {
@@ -302,7 +323,7 @@ class AppVM(app: Application) : AndroidViewModel(app) {
         msg("Ход: ${l[ni].name}" + if (newRound != gm.round || ni == 0) " · раунд $newRound" else "")
     }
     fun gmEnd(keepParty: Boolean = true) {
-        gmSet { g -> g.copy(round = 0, turnId = "", list = if (keepParty) g.list.filter { it.charId.isNotEmpty() } else emptyList()) }
+        gmSet { g -> g.copy(round = 0, turnId = "", list = if (keepParty) g.list.filter { it.charId.isNotEmpty() || it.pc } else emptyList()) }
         msg("Бой окончен")
     }
     fun gmHp(cid: String, delta: Int) {
